@@ -21,6 +21,7 @@ A Tiny Dashboard for Network UPS Tools
 - Customizable dashboard layout
 - Supports multiple UPS devices
 - Execute commands on UPS devices
+- View and control individually numbered outlets when the NUT driver exposes per-outlet data or commands.
 - Configure settings through a user-friendly UI
 - Manual configuration via YAML file
 - Access NUT server directly via terminal
