@@ -230,13 +230,21 @@
   "details": "Details",
   "outlets": {
     "title": "Outlets",
-    "power": "Power",
-    "cycle": "Cycle",
+    "number": "Outlet {{number}}",
+    "namedOutlet": "Outlet {{number}} ({{name}})",
+    "status": "Status: {{status}}",
     "on": "On",
     "off": "Off",
     "unknown": "Unknown",
-    "onSuccess": "Outlet turned on",
-    "offSuccess": "Outlet turned off",
-    "cycleSuccess": "Outlet cycle started"
+    "turnOn": "Turn on",
+    "turnOff": "Turn off",
+    "powerCycle": "Power cycle",
+    "confirmTitle": "{{action}} {{outlet}}?",
+    "confirmOff": "{{outlet}} on {{device}} ({{server}}) will lose power until it is turned on again.",
+    "confirmCycle": "{{outlet}} on {{device}} ({{server}}) will briefly lose power.",
+    "sending": "Sending command to {{outlet}}…",
+    "sent": "Command sent to {{outlet}}",
+    "failed": "Command failed for {{outlet}}: {{error}}",
+    "refreshFailed": "Command sent to {{outlet}}. Could not refresh outlet status."
   }
 }

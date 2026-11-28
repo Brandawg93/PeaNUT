@@ -1,142 +1,167 @@
 'use client'
 
-import React, { useMemo } from 'react'
-import { Button } from '@/client/components/ui/button'
+import { useContext, useMemo, useRef, useState } from 'react'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/client/components/ui/alert-dialog'
+import { Button, buttonVariants } from '@/client/components/ui/button'
 import { Card } from '@/client/components/ui/card'
+import { LanguageContext } from '@/client/context/language'
+import type { DeviceCommandTarget, VARS } from '@/common/types'
+import { PowerIcon, RotateCcwIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { PowerIcon, RotateCcwIcon } from 'lucide-react'
-import ConfirmButton from '@/client/components/confirm-button'
-import { VARS } from '@/common/types'
 
 type OutletsProps = Readonly<{
-  device: string
+  target: DeviceCommandTarget
+  server: string
   vars: VARS
   commands: string[]
-  runCommandAction: (device: string, command: string) => Promise<{ error: any }>
-  onRefetch?: () => void
+  runCommandAction: (target: DeviceCommandTarget, command: string) => Promise<{ error?: string }>
+  onRefetch: () => Promise<void>
 }>
 
-export default function Outlets({ device, vars, commands, runCommandAction, onRefetch }: OutletsProps) {
-  const { t } = useTranslation()
+type OutletProps = OutletsProps & Readonly<{ index: number }>
 
-  const executeCommand = async (command: string, successMessage: string) => {
-    const promise = runCommandAction(device, command).then((result) => {
-      if (result.error) throw new Error(result.error)
-      onRefetch?.()
-      return result
-    })
+function Outlet({ index, target, server, vars, commands, runCommandAction, onRefetch }: OutletProps) {
+  const language = useContext(LanguageContext)
+  const { t } = useTranslation(language)
+  const [pending, setPending] = useState(false)
+  const commandPending = useRef(false)
 
-    toast.promise(promise, {
-      loading: t('loading'),
-      success: successMessage,
-      error: (error) => `Error: ${error instanceof Error ? error.message : String(error)}`,
-    })
-    await promise
+  const prefix = `outlet.${index}`
+  const name = String(vars[`${prefix}.name`]?.value ?? '').trim() || String(vars[`${prefix}.desc`]?.value ?? '').trim()
+  const outletNumber = t('outlets.number', { number: index })
+  const outlet = name ? t('outlets.namedOutlet', { number: index, name }) : outletNumber
+  const rawStatus = String(vars[`${prefix}.status`]?.value ?? '')
+    .trim()
+    .toLowerCase()
+  const status = rawStatus === 'on' || rawStatus === 'off' ? rawStatus : 'unknown'
+  const switchable =
+    String(vars[`${prefix}.switchable`]?.value ?? '')
+      .trim()
+      .toLowerCase() !== 'no'
+  const canRun = (action: 'on' | 'off' | 'cycle') => switchable && commands.includes(`${prefix}.load.${action}`)
+
+  const executeCommand = async (action: 'on' | 'off' | 'cycle') => {
+    if (commandPending.current) return
+    commandPending.current = true
+    setPending(true)
+    const toastId = toast.loading(t('outlets.sending', { outlet }))
+    try {
+      const { error } = await runCommandAction(target, `${prefix}.load.${action}`)
+      if (error) throw new Error(error)
+      toast.success(t('outlets.sent', { outlet }), { id: toastId })
+
+      try {
+        await onRefetch()
+      } catch {
+        toast.warning(t('outlets.refreshFailed', { outlet }), { id: toastId })
+      }
+    } catch (error) {
+      toast.error(t('outlets.failed', { outlet, error: error instanceof Error ? error.message : String(error) }), {
+        id: toastId,
+      })
+    } finally {
+      commandPending.current = false
+      setPending(false)
+    }
   }
 
+  const disruptiveActions = [
+    { action: 'off', visible: status === 'on' && canRun('off'), icon: PowerIcon },
+    { action: 'cycle', visible: canRun('cycle'), icon: RotateCcwIcon },
+  ] as const
+
+  return (
+    <div className='flex min-w-0 flex-col gap-3 rounded-md border p-3'>
+      <div className='flex flex-wrap items-start justify-between gap-x-3 gap-y-1'>
+        <div className='min-w-0'>
+          <h3 className='font-medium wrap-break-word'>{name || outletNumber}</h3>
+          {name && <p className='text-muted-foreground text-sm'>{outletNumber}</p>}
+        </div>
+        <p className='text-muted-foreground text-sm'>{t('outlets.status', { status: t(`outlets.${status}`) })}</p>
+      </div>
+      <div className='flex flex-wrap gap-2 empty:hidden' aria-busy={pending}>
+        {status === 'off' && canRun('on') && (
+          <Button variant='secondary' size='sm' disabled={pending} onClick={() => void executeCommand('on')}>
+            <PowerIcon className='size-4' />
+            {t('outlets.turnOn')}
+          </Button>
+        )}
+        {disruptiveActions
+          .filter(({ visible }) => visible)
+          .map(({ action, icon: Icon }) => {
+            const label = t(action === 'off' ? 'outlets.turnOff' : 'outlets.powerCycle')
+            return (
+              <AlertDialog key={action}>
+                <AlertDialogTrigger asChild>
+                  <Button variant='outline' size='sm' disabled={pending}>
+                    <Icon className='size-4' />
+                    {label}
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>{t('outlets.confirmTitle', { action: label, outlet })}</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      {t(action === 'off' ? 'outlets.confirmOff' : 'outlets.confirmCycle', {
+                        outlet,
+                        device: target.name,
+                        server,
+                      })}
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>{t('cancel')}</AlertDialogCancel>
+                    <AlertDialogAction
+                      className={buttonVariants({ variant: 'destructive' })}
+                      disabled={pending}
+                      onClick={() => void executeCommand(action)}
+                    >
+                      {label}
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            )
+          })}
+      </div>
+    </div>
+  )
+}
+
+export default function Outlets(props: OutletsProps) {
+  const { vars, commands } = props
+  const language = useContext(LanguageContext)
+  const { t } = useTranslation(language)
+
   const outlets = useMemo(() => {
-    // Try explicit count first
-    const explicitCount = Number(vars['outlet.count']?.value || 0)
-
-    const items = new Map<number, { index: number; name: string; switchable: boolean; statusKey: string }>()
-
-    if (explicitCount && !isNaN(explicitCount)) {
-      for (let i = 1; i <= explicitCount; i++) {
-        const index = i
-        const name =
-          (vars[`outlet.${i}.name`]?.value as string) || (vars[`outlet.${i}.desc`]?.value as string) || String(i)
-        const switchable = String(vars[`outlet.${i}.switchable`]?.value || '').toLowerCase() === 'yes'
-        items.set(index, { index, name, switchable, statusKey: `outlet.${i}.status` })
-      }
-    } else {
-      // Infer indices from keys like outlet.X.status or outlet.X.switchable
-      Object.keys(vars).forEach((key) => {
-        const match = key.match(/^outlet\.(\d+)\./)
-        if (!match) return
-        const i = Number(match[1])
-        if (!i || isNaN(i)) return
-        if (!items.has(i)) {
-          const name =
-            (vars[`outlet.${i}.name`]?.value as string) || (vars[`outlet.${i}.desc`]?.value as string) || String(i)
-          const switchable = String(vars[`outlet.${i}.switchable`]?.value || '').toLowerCase() === 'yes'
-          items.set(i, { index: i, name, switchable, statusKey: `outlet.${i}.status` })
-        }
-      })
+    const indices = new Set<number>()
+    for (const key of [...Object.keys(vars), ...commands]) {
+      const match = /^outlet\.([1-9]\d*)\./.exec(key)
+      if (match) indices.add(Number(match[1]))
     }
-
-    return Array.from(items.values()).sort((a, b) => a.index - b.index)
-  }, [vars])
+    return [...indices].sort((a, b) => a - b)
+  }, [vars, commands])
 
   if (!outlets.length) return null
 
   return (
     <Card className='p-4 shadow-none'>
-      <h2 className='mb-4 text-xl font-bold'>{t('outlets.title')}</h2>
-      <div className='grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3'>
-        {outlets.map(({ index, name, switchable, statusKey }) => {
-          const onCmd = `outlet.${index}.load.on`
-          const offCmd = `outlet.${index}.load.off`
-          const cycleCmd = `outlet.${index}.load.cycle`
-          const statusValue = vars[statusKey]?.value
-          const normalizedStatus = statusValue == null ? '' : String(statusValue).trim().toLowerCase()
-          const isOn = normalizedStatus === 'on'
-          const isOff = normalizedStatus === 'off'
-          const hasKnownStatus = isOn || isOff
-          const hasOn = commands.includes(onCmd)
-          const hasOff = commands.includes(offCmd)
-          const hasCycle = commands.includes(cycleCmd)
-          const canToggle = switchable && hasKnownStatus && ((isOn && hasOff) || (isOff && hasOn))
-
-          return (
-            <div key={index} className='flex items-center justify-between rounded-md border p-3'>
-              <div className='flex min-w-0 flex-col'>
-                <span className='truncate font-medium'>{name}</span>
-                <span className='text-muted-foreground text-sm'>
-                  {hasKnownStatus ? t('outlets.power') : t('outlets.unknown')}
-                </span>
-              </div>
-              <div className='flex items-center gap-3'>
-                {isOn ? (
-                  <ConfirmButton
-                    variant='destructive'
-                    title={`${name} ${t('outlets.power')}`}
-                    defaultLabel={t('outlets.off')}
-                    confirmLabel={t('confirm')}
-                    defaultIcon={<PowerIcon className='size-4' />}
-                    disabled={!canToggle}
-                    onConfirm={() => executeCommand(offCmd, t('outlets.offSuccess'))}
-                  />
-                ) : (
-                  <Button
-                    variant='secondary'
-                    size='sm'
-                    disabled={!canToggle || !hasOn}
-                    onClick={() => executeCommand(onCmd, t('outlets.onSuccess'))}
-                    aria-label={`${name} ${t('outlets.on')}`}
-                  >
-                    <PowerIcon className='mr-1 size-4' />
-                    {t('outlets.on')}
-                  </Button>
-                )}
-                {hasCycle ? (
-                  <ConfirmButton
-                    variant='secondary'
-                    title={`${name} ${t('outlets.cycle')}`}
-                    defaultLabel={t('outlets.cycle')}
-                    confirmLabel={t('confirm')}
-                    defaultIcon={<RotateCcwIcon className='size-4' />}
-                    onConfirm={() => executeCommand(cycleCmd, t('outlets.cycleSuccess'))}
-                  />
-                ) : (
-                  <Button variant='secondary' size='sm' disabled>
-                    {t('outlets.cycle')}
-                  </Button>
-                )}
-              </div>
-            </div>
-          )
-        })}
+      <h2 className='text-xl font-bold'>{t('outlets.title')}</h2>
+      <div className='grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3'>
+        {outlets.map((index) => (
+          <Outlet key={index} index={index} {...props} />
+        ))}
       </div>
     </Card>
   )

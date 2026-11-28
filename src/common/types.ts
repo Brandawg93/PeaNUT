@@ -32,8 +32,15 @@ export type DevicesData = {
   failedServers: Array<string> | undefined
 }
 
+export type DeviceCommandTarget = {
+  host: string
+  port: number
+  name: string
+}
+
 export type DeviceData = {
   device: DEVICE
+  commandTarget: DeviceCommandTarget
   updated: Date
 }
 

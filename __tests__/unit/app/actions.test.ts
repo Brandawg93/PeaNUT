@@ -378,6 +378,44 @@ describe('actions', () => {
       expect(runSpy).toHaveBeenCalledWith('test.battery.start', 'foo')
     })
 
+    it.each([
+      ['foo', 'first'],
+      [`Rack~${TEST_PORT}~foo`, 'second'],
+    ])('targets only the server that supplied the displayed UPS for %s', async (deviceId, host) => {
+      const servers = [
+        { NAME: 'second', HOST: 'first', PORT: TEST_PORT },
+        { NAME: 'Rack', HOST: 'second', PORT: TEST_PORT },
+      ]
+      const settings = YamlSettings.prototype.get as jest.Mock
+      settings.mockReturnValueOnce(servers).mockReturnValueOnce(servers).mockReturnValueOnce(servers)
+      const runSpy = (Nut.prototype.runCommand as jest.Mock).mockClear()
+      const dataSpy = (Nut.prototype.getData as jest.Mock).mockClear()
+
+      const { commandTarget } = await getDevice(deviceId)
+      expect(commandTarget).toEqual({ host, port: TEST_PORT, name: 'foo' })
+      await expect(runCommand(commandTarget, 'outlet.1.load.off')).resolves.toEqual({ error: undefined })
+      expect(runSpy).toHaveBeenCalledTimes(1)
+      expect(runSpy).toHaveBeenCalledWith('outlet.1.load.off', 'foo')
+      expect(runSpy.mock.contexts[0].getHost()).toBe(host)
+
+      const refreshed = await getDevice(deviceId, commandTarget)
+      expect(refreshed.commandTarget).toEqual(commandTarget)
+      expect(dataSpy.mock.contexts.map((nut: Nut) => nut.getHost())).toEqual([host, host])
+    })
+
+    it('does not fall back to an alias or another same-named device when an outlet server disappears', async () => {
+      const settings = YamlSettings.prototype.get as jest.Mock
+      settings.mockReturnValueOnce([{ NAME: 'removed', HOST: TEST_HOSTNAME, PORT: TEST_PORT }])
+      const runSpy = (Nut.prototype.runCommand as jest.Mock).mockClear()
+
+      await expect(runCommand({ host: 'removed', port: TEST_PORT, name: 'foo' }, 'outlet.1.load.off')).resolves.toEqual(
+        {
+          error: 'Device not found',
+        }
+      )
+      expect(runSpy).not.toHaveBeenCalled()
+    })
+
     it('getAllCommands collects commands from composite ID path', async () => {
       ;(Nut.prototype.getCommands as jest.Mock).mockResolvedValueOnce(['shutdown.reboot'])
       ;(Nut.prototype.deviceExists as jest.Mock).mockResolvedValueOnce(true)

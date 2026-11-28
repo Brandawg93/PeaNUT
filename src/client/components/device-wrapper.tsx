@@ -2,6 +2,8 @@
 
 import React, { useContext, useMemo, useState, useCallback } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useTheme } from 'next-themes'
+import { Toaster } from 'sonner'
 import {
   HiOutlineCheck,
   HiBolt,
@@ -26,7 +28,7 @@ import ChartsContainer from '@/client/components/line-charts/charts-container'
 import Actions from '@/client/components/actions'
 import { LanguageContext } from '@/client/context/language'
 import { upsStatus, parseUpsStatus } from '@/common/constants'
-import { DeviceData } from '@/common/types'
+import type { DeviceCommandTarget, DeviceData } from '@/common/types'
 import DayNightSwitch from './daynight'
 import LanguageSwitcher from './language-switcher'
 import { getLocalStorageItem, setLocalStorageItem } from '@/lib/utils'
@@ -68,8 +70,8 @@ const roundIfNeeded = (num: number) => Math.round((num + Number.EPSILON) * 100) 
 
 type Props = Readonly<{
   device: string
-  getDeviceAction: (device: string) => Promise<DeviceData>
-  runCommandAction: (device: string, command: string) => Promise<{ error: any }>
+  getDeviceAction: (device: string, endpoint?: Pick<DeviceCommandTarget, 'host' | 'port'>) => Promise<DeviceData>
+  runCommandAction: (device: string | DeviceCommandTarget, command: string) => Promise<{ error: string | undefined }>
   logoutAction: () => void
 }>
 
@@ -86,9 +88,14 @@ export default function DeviceWrapper({ device, getDeviceAction, runCommandActio
   const { t } = useTranslation(lng)
   const { push } = useNavigation()
   const { settings } = useSettings()
+  const { theme } = useTheme()
   const { isLoading, isError, error, data, refetch } = useQuery({
     queryKey: ['deviceData', device, getDeviceAction],
-    queryFn: async () => await getDeviceAction(device),
+    queryFn: ({ client, queryKey }) => {
+      // Keep refreshing the same server even when the URL contains only a device name.
+      const endpoint = client.getQueryData<DeviceData>(queryKey)?.commandTarget
+      return endpoint ? getDeviceAction(device, { host: endpoint.host, port: endpoint.port }) : getDeviceAction(device)
+    },
   })
 
   const sections = useMemo<DashboardSectionConfig>(() => {
@@ -223,11 +230,18 @@ export default function DeviceWrapper({ device, getDeviceAction, runCommandActio
         case 'OUTLETS':
           return (
             <Outlets
-              device={ups.name}
+              key={JSON.stringify(data.commandTarget)}
+              target={data.commandTarget}
+              server={ups.server}
               vars={vars}
               commands={ups.commands}
               runCommandAction={runCommandAction}
-              onRefetch={refetch}
+              onRefetch={async () => {
+                const result = await refetch({ throwOnError: true })
+                if (result.data?.device?.vars['ups.status']?.value === upsStatus.DEVICE_UNREACHABLE) {
+                  throw new Error(upsStatus.DEVICE_UNREACHABLE)
+                }
+              }}
             />
           )
         default:
@@ -309,6 +323,7 @@ export default function DeviceWrapper({ device, getDeviceAction, runCommandActio
 
   return (
     <div data-testid='wrapper' className='bg-background flex h-full min-h-screen flex-col'>
+      <Toaster position='top-center' theme={theme as 'light' | 'dark' | 'system'} richColors />
       <NavBar>
         <NavBarControls
           disableRefresh={isLoading}

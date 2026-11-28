@@ -15,9 +15,8 @@ import {
   AlertDialogTitle,
 } from '@/client/components/ui/alert-dialog'
 import { HiOutlineEllipsisHorizontalCircle } from 'react-icons/hi2'
-import { Toaster, toast } from 'sonner'
+import { toast } from 'sonner'
 import { SUPPORTED_COMMANDS } from '@/common/constants'
-import { useTheme } from 'next-themes'
 import { Button } from '@/client/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/client/components/ui/select'
 import { Switch } from '@/client/components/ui/switch'
@@ -40,7 +39,6 @@ export default function Actions({ commands, runCommandAction, device, vars }: Pr
   const [isBeeperOpen, setIsBeeperOpen] = useState(false)
   const [selectedTest, setSelectedTest] = useState<'quick' | 'deep' | null>(null)
   const [beeperEnabled, setBeeperEnabled] = useState<boolean | null>(null)
-  const { theme } = useTheme()
   const lng = useContext<string>(LanguageContext)
   const { t } = useTranslation(lng)
 
@@ -86,7 +84,6 @@ export default function Actions({ commands, runCommandAction, device, vars }: Pr
 
   return (
     <>
-      <Toaster position='top-center' theme={theme as 'light' | 'dark' | 'system'} richColors />
       {/* Testing Dialog */}
       <AlertDialog open={isTestingOpen}>
         <AlertDialogContent>

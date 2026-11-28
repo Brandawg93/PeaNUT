@@ -17,7 +17,7 @@ import {
   HiOutlineChevronDown,
 } from 'react-icons/hi2'
 import { TbList, TbListTree, TbFilter, TbFilterFilled } from 'react-icons/tb'
-import { Toaster, toast } from 'sonner'
+import { toast } from 'sonner'
 import {
   createColumnHelper,
   flexRender,
@@ -29,7 +29,6 @@ import {
 } from '@tanstack/react-table'
 
 import { LanguageContext } from '@/client/context/language'
-import { useTheme } from 'next-themes'
 import { DEVICE } from '@/common/types'
 import { saveVar } from '@/app/actions'
 
@@ -362,7 +361,6 @@ const ActionsCell = ({
 
 export default function NutGrid({ data, onRefetchAction }: Props) {
   const lng = useContext<string>(LanguageContext)
-  const { theme } = useTheme()
   const { t } = useTranslation(lng)
   const [edit, setEdit] = useState<string>('')
   const [useTreeData, setUseTreeData] = useState<boolean>(false)
@@ -516,7 +514,6 @@ export default function NutGrid({ data, onRefetchAction }: Props) {
               {t(GRID_ID)}
             </AccordionTrigger>
             <AccordionContent className='overflow-auto pb-0!'>
-              <Toaster position='top-center' theme={theme as 'light' | 'dark' | 'system'} richColors />
               <Table className='w-full'>
                 <TableHeader>
                   {table.getHeaderGroups().map((headerGroup) => (

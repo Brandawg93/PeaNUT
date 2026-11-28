@@ -1,8 +1,26 @@
 import React from 'react'
-import { screen, waitFor, fireEvent, act } from '@testing-library/react'
+import { screen, waitFor, fireEvent, act, within } from '@testing-library/react'
+import { toast } from 'sonner'
 import { QueryClient } from '@tanstack/react-query'
 import DeviceWrapper from '@/client/components/device-wrapper'
 import { renderWithProviders, waitForSettings } from '../../../utils/test-utils'
+
+jest.mock('lucide-react', () => jest.requireActual('lucide-react'))
+jest.mock('react-i18next', () => {
+  const i18n = jest.requireActual<typeof import('i18next')>('i18next').createInstance()
+  const { outlets, cancel } = jest.requireActual('@/client/i18n/locales/en/translation.json')
+  void i18n.init({
+    lng: 'en',
+    initAsync: false,
+    interpolation: { escapeValue: false },
+    resources: { en: { translation: { outlets, cancel } } },
+  })
+
+  return {
+    initReactI18next: { type: '3rdParty', init: jest.fn() },
+    useTranslation: () => ({ t: i18n.t.bind(i18n), i18n }),
+  }
+})
 
 // Mock the next/navigation
 jest.mock('next/navigation', () => ({
@@ -88,10 +106,12 @@ describe('DeviceWrapper', () => {
   })
 
   afterEach(() => {
+    mockGetDeviceAction.mockReset()
+    mockRunCommandAction.mockReset()
     jest.clearAllMocks()
   })
 
-  const renderComponent = async () => {
+  const renderComponent = async (settings = {}) => {
     const result = renderWithProviders(
       <DeviceWrapper
         device='test-ups'
@@ -99,7 +119,7 @@ describe('DeviceWrapper', () => {
         runCommandAction={mockRunCommandAction}
         logoutAction={mockLogoutAction}
       />,
-      { queryClient }
+      { queryClient, settings }
     )
     await waitForSettings()
     return result
@@ -192,6 +212,145 @@ describe('DeviceWrapper', () => {
     await renderComponent()
     await waitFor(() => {
       expect(screen.getByTestId('exclamation-icon')).toBeInTheDocument()
+    })
+  })
+
+  describe('outlets with the other dashboard sections hidden', () => {
+    const sections = { DASHBOARD_SECTIONS: [{ key: 'OUTLETS', enabled: true }] }
+    const commandTarget = { host: '192.168.1.20', port: 3493, name: 'test-ups' }
+    const outletDeviceData = {
+      ...mockDeviceData,
+      commandTarget,
+      device: {
+        ...mockDeviceData.device,
+        server: 'Rack B',
+        commands: ['outlet.1.load.on', 'outlet.1.load.off', 'outlet.1.load.cycle', 'outlet.group.1.load.off'],
+        vars: {
+          ...mockDeviceData.device.vars,
+          'outlet.1.name': { value: 'NAS' },
+          'outlet.1.status': { value: 'on' },
+          'outlet.2.status': { value: 'off' },
+          'outlet.3.switchable': { value: 'yes' },
+          'outlet.group.1.name': { value: 'Bank A' },
+        },
+      },
+    }
+
+    beforeEach(() => {
+      toast.dismiss()
+      mockGetDeviceAction.mockResolvedValue(outletDeviceData)
+      mockRunCommandAction.mockResolvedValue({})
+    })
+
+    it('shows reported states independently of controls and ignores outlet groups', async () => {
+      await renderComponent(sections)
+
+      expect(await screen.findByRole('heading', { name: 'NAS' })).toBeInTheDocument()
+      expect(screen.getByText('Status: On')).toBeInTheDocument()
+      expect(screen.getByText('Status: Off')).toBeInTheDocument()
+      expect(screen.getByText('Status: Unknown')).toBeInTheDocument()
+      expect(screen.queryByText('Bank A')).not.toBeInTheDocument()
+      expect(screen.getAllByRole('button', { name: 'Turn off' })).toHaveLength(1)
+      expect(screen.queryByRole('button', { name: 'Turn on' })).not.toBeInTheDocument()
+    })
+
+    it.each([
+      ['Turn off', 'outlet.1.load.off'],
+      ['Power cycle', 'outlet.1.load.cycle'],
+    ])('confirms %s with the specific outlet, UPS and server', async (label, command) => {
+      await renderComponent(sections)
+      const trigger = await screen.findByRole('button', { name: label })
+      fireEvent.click(trigger)
+      let dialog = await screen.findByRole('alertdialog', { name: `${label} Outlet 1 (NAS)?` })
+      expect(within(dialog).getByText(/Outlet 1 \(NAS\) on test-ups \(Rack B\) will/)).toBeInTheDocument()
+      expect(mockRunCommandAction).not.toHaveBeenCalled()
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+      expect(mockRunCommandAction).not.toHaveBeenCalled()
+
+      fireEvent.click(trigger)
+      dialog = await screen.findByRole('alertdialog')
+      fireEvent.click(within(dialog).getByRole('button', { name: label }))
+
+      expect(await screen.findByText('Command sent to Outlet 1 (NAS)')).toBeInTheDocument()
+      expect(screen.getByText('Status: On')).toBeInTheDocument()
+      expect(mockRunCommandAction).toHaveBeenCalledTimes(1)
+      expect(mockRunCommandAction).toHaveBeenCalledWith(commandTarget, command)
+      expect(mockGetDeviceAction).toHaveBeenLastCalledWith('test-ups', {
+        host: commandTarget.host,
+        port: commandTarget.port,
+      })
+    })
+
+    it('shows a rejected command with only Outlets enabled and skips the refresh', async () => {
+      mockRunCommandAction.mockResolvedValueOnce({ error: 'Access denied' })
+      await renderComponent(sections)
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Turn off' }))
+      const dialog = await screen.findByRole('alertdialog')
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Turn off' }))
+
+      expect(await screen.findByText('Command failed for Outlet 1 (NAS): Access denied')).toBeInTheDocument()
+      expect(mockGetDeviceAction).toHaveBeenCalledTimes(1)
+      expect(screen.getByRole('button', { name: 'Turn off' })).toBeEnabled()
+    })
+
+    it('reports an unavailable refresh after NUT accepts the command', async () => {
+      mockGetDeviceAction.mockResolvedValueOnce(outletDeviceData).mockRejectedValueOnce(new Error('Server offline'))
+      await renderComponent(sections)
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Turn off' }))
+      const dialog = await screen.findByRole('alertdialog')
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Turn off' }))
+
+      expect(
+        await screen.findByText('Command sent to Outlet 1 (NAS). Could not refresh outlet status.')
+      ).toBeInTheDocument()
+      expect(screen.getByText('Status: On')).toBeInTheDocument()
+    })
+
+    it('blocks duplicate and overlapping commands until the same outlet is refreshed', async () => {
+      const poweredOff = {
+        ...outletDeviceData,
+        device: {
+          ...outletDeviceData.device,
+          vars: { ...outletDeviceData.device.vars, 'outlet.1.status': { value: 'off' } },
+        },
+      }
+      let completeCommand!: (value: { error?: string }) => void
+      let completeRefresh!: (value: typeof outletDeviceData) => void
+      mockRunCommandAction.mockReturnValueOnce(
+        new Promise((resolve) => {
+          completeCommand = resolve
+        })
+      )
+      mockGetDeviceAction.mockResolvedValueOnce(poweredOff).mockReturnValueOnce(
+        new Promise((resolve) => {
+          completeRefresh = resolve
+        })
+      )
+
+      await renderComponent(sections)
+      const turnOn = await screen.findByRole('button', { name: 'Turn on' })
+      const powerCycle = screen.getByRole('button', { name: 'Power cycle' })
+      fireEvent.click(turnOn)
+      fireEvent.click(turnOn)
+      fireEvent.click(powerCycle)
+      expect(mockRunCommandAction).toHaveBeenCalledTimes(1)
+      expect(mockRunCommandAction).toHaveBeenCalledWith(commandTarget, 'outlet.1.load.on')
+      expect(turnOn).toBeDisabled()
+      expect(powerCycle).toBeDisabled()
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+
+      await act(async () => completeCommand({}))
+      expect(await screen.findByText('Command sent to Outlet 1 (NAS)')).toBeInTheDocument()
+      expect(turnOn).toBeDisabled()
+      expect(powerCycle).toBeDisabled()
+
+      await act(async () => completeRefresh(outletDeviceData))
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Turn off' })).toBeEnabled())
+      expect(screen.getByText('Status: On')).toBeInTheDocument()
+      expect(powerCycle).toBeEnabled()
     })
   })
 

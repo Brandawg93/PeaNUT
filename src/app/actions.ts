@@ -3,7 +3,16 @@
 import InfluxWriter from '@/server/influxdb'
 import { Nut } from '@/server/nut'
 import { YamlSettings, SettingsType } from '@/server/settings'
-import { DEVICE, server, DeviceData, DevicesData, VarDescription, NutDevice, VARS } from '@/common/types'
+import {
+  DEVICE,
+  server,
+  DeviceCommandTarget,
+  DeviceData,
+  DevicesData,
+  VarDescription,
+  NutDevice,
+  VARS,
+} from '@/common/types'
 import { watch } from 'chokidar'
 import { AuthError } from 'next-auth'
 import { signIn, signOut } from '@/auth'
@@ -290,10 +299,18 @@ async function findNut(nuts: Nut[], parsedId: ReturnType<typeof parseDeviceId>):
   }
 }
 
-export async function getDevice(deviceId: string): Promise<DeviceData> {
+function findNutAtEndpoint(nuts: Nut[], endpoint: Pick<DeviceCommandTarget, 'host' | 'port'>) {
+  return nuts.find((nut) => nut.getHost() === endpoint.host && nut.getPort() === endpoint.port)
+}
+
+export async function getDevice(
+  deviceId: string,
+  endpoint?: Pick<DeviceCommandTarget, 'host' | 'port'>
+): Promise<DeviceData> {
   const nuts = connect()
   const parsed = parseDeviceId(deviceId)
-  const nut = await findNut(nuts, parsed)
+  const nut = endpoint ? findNutAtEndpoint(nuts, endpoint) : await findNut(nuts, parsed)
+  if (!nut) throw new Error('Server not found')
 
   const serverInfo = `${nut.getHost()}:${nut.getPort()}`
   const serverName = nut.getName() || serverInfo
@@ -327,6 +344,7 @@ export async function getDevice(deviceId: string): Promise<DeviceData> {
       clients: [],
       commands: nut.hasCredentials() ? commands : [],
     },
+    commandTarget: { host: nut.getHost(), port: nut.getPort(), name: parsed.name },
     updated: new Date(),
   }
 }
@@ -450,16 +468,19 @@ export async function getAllCommands(deviceId: string): Promise<string[]> {
   }
 }
 
-export async function runCommand(deviceId: string, command: string) {
+export async function runCommand(deviceId: string | DeviceCommandTarget, command: string) {
   try {
     const nuts = connect()
-    const parsed = parseDeviceId(deviceId)
+    const parsed = typeof deviceId === 'string' ? parseDeviceId(deviceId) : deviceId
 
-    if (parsed.host && parsed.port) {
-      // Composite ID: target specific server (by alias or host)
-      const nut = nuts.find(
-        (n) => (n.getName() === parsed.host || n.getHost() === parsed.host) && n.getPort() === parsed.port
-      )
+    if (typeof deviceId !== 'string' || (parsed.host && parsed.port)) {
+      // Structured targets use the exact endpoint. String IDs also accept server aliases.
+      const nut =
+        typeof deviceId === 'string'
+          ? nuts.find(
+              (n) => (n.getName() === parsed.host || n.getHost() === parsed.host) && n.getPort() === parsed.port
+            )
+          : findNutAtEndpoint(nuts, deviceId)
       if (!nut || !(await nut.deviceExists(parsed.name))) {
         throw new Error('Device not found')
       }
