@@ -33,10 +33,14 @@ trap 'exit 143' TERM
 docker compose up --wait
 
 if [ "$auth_mode" != enabled ]; then
-  WEB_USERNAME= WEB_PASSWORD= pnpm exec playwright test
+  export WEB_USERNAME=''
+  export WEB_PASSWORD=''
+  pnpm exec playwright test
 fi
 
 if [ "$auth_mode" != disabled ]; then
-  web_password=$(generate_secret)
-  WEB_USERNAME=admin WEB_PASSWORD="$web_password" pnpm exec playwright test
+  WEB_PASSWORD=$(generate_secret)
+  export WEB_PASSWORD
+  export WEB_USERNAME=admin
+  pnpm exec playwright test
 fi
