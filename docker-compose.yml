@@ -25,3 +25,18 @@ services:
       retries: 30
     ports:
       - 3493:3493
+  ntfy:
+    image: binwiederhier/ntfy:v2.38.3
+    profiles: [e2e]
+    command: serve
+    environment:
+      NTFY_AUTH_FILE: /tmp/ntfy-auth.db
+      NTFY_AUTH_DEFAULT_ACCESS: deny-all
+      NTFY_AUTH_USERS: ${PEANUT_TEST_NTFY_USER:-}
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1/v1/health']
+      interval: 1s
+      timeout: 3s
+      retries: 30
+    ports:
+      - '127.0.0.1:2586:80'
