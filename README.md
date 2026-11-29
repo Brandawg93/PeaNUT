@@ -93,19 +93,20 @@ With Docker running, install the Playwright browsers with `pnpm exec playwright 
 
 ## Environment Variables
 
-| Variable            | Default   | Description                                       |
-| ------------------- | --------- | ------------------------------------------------- |
-| WEB_HOST            | localhost | Hostname of web server                            |
-| WEB_PORT            | 8080      | Port of web server                                |
-| WEB_USERNAME        | undefined | Initial username (used for auto-creation)         |
-| WEB_PASSWORD        | undefined | Initial password (used for auto-creation)         |
-| AUTH_DISABLED       | false     | Set to 'true' to disable authentication           |
-| BASE_PATH           | undefined | Base path for reverse proxy                       |
-| SSL_CERT_PATH       | undefined | Path to SSL certificate file                      |
-| SSL_KEY_PATH        | undefined | Path to SSL private key file                      |
-| DISABLE_CONFIG_FILE | undefined | If set to 'true', disables all config file saving |
-| NOTIFICATIONS       | undefined | Notification settings as a JSON object            |
-| DEBUG               | false     | Enable debug logging for server components        |
+| Variable            | Default         | Description                                       |
+| ------------------- | --------------- | ------------------------------------------------- |
+| WEB_HOST            | localhost       | Hostname of web server                            |
+| WEB_PORT            | 8080            | Port of web server                                |
+| WEB_USERNAME        | undefined       | Initial username (used for auto-creation)         |
+| WEB_PASSWORD        | undefined       | Initial password (used for auto-creation)         |
+| AUTH_DISABLED       | false           | Set to 'true' to disable authentication           |
+| BASE_PATH           | undefined       | Base path for reverse proxy                       |
+| SSL_CERT_PATH       | undefined       | Path to SSL certificate file                      |
+| SSL_KEY_PATH        | undefined       | Path to SSL private key file                      |
+| DISABLE_CONFIG_FILE | undefined       | If set to 'true', disables all config file saving |
+| NOTIFICATIONS       | undefined       | Notification settings as a JSON object            |
+| NTFY_SERVER_URL     | https://ntfy.sh | ntfy base URL trusted by this PeaNUT deployment   |
+| DEBUG               | false           | Enable debug logging for server components        |
 
 ## Reverse Proxies
 
@@ -119,7 +120,7 @@ Configuration is primarily done via the UI, but manual configuration can be done
 
 ### Notifications
 
-Open **Settings → Notifications**, enable ntfy, and enter the ntfy server’s base URL and the topic you subscribe to. Use a protected topic and HTTPS when sending credentials. **Send test** checks that ntfy accepts a message with your current form settings. Choose your alerts, enable notifications, and click **Apply**. You can also send alerts to the PeaNUT log.
+Open **Settings → Notifications**, enable ntfy, and enter the topic you subscribe to. PeaNUT uses `https://ntfy.sh` by default. For a self-hosted server, set `NTFY_SERVER_URL` to its base URL in your PeaNUT deployment and restart PeaNUT. Use a protected topic and HTTPS when sending credentials. **Send test** checks that ntfy accepts a message with your current form settings. Choose your alerts, enable notifications, and click **Apply**. You can also send alerts to the PeaNUT log.
 
 - **UPS power** alerts when a UPS switches to battery and when line power returns.
 - **Low battery runtime** alerts once per battery outage when the reported runtime falls below the selected threshold.
@@ -136,13 +137,13 @@ NOTIFICATIONS:
   reachability: true
   lowRuntimeMinutes: 5
   ntfy:
-    url: https://ntfy.example.com
+    url: https://ntfy.sh
     topic: my-ups-alerts
     authMethod: token
     credential: replace-with-your-ntfy-token
 ```
 
-Set `lowRuntimeMinutes` to `null` to turn off the runtime alert. Omit `server` to monitor all enabled NUT servers, or use a `host:port` value to monitor one. For ntfy authentication, use `authMethod: password` with `username` and `credential`, or `authMethod: none` for a server without authentication. Configuration exports include saved credentials.
+The `ntfy.url` value must match the deployment’s ntfy base URL. If the deployment URL changes, reconfigure the destination and its credentials in Settings. Set `lowRuntimeMinutes` to `null` to turn off the runtime alert. Omit `server` to monitor all enabled NUT servers, or use a `host:port` value to monitor one. For ntfy authentication, use `authMethod: password` with `username` and `credential`, or `authMethod: none` for a server without authentication. Configuration exports include saved credentials.
 
 ## Authentication
 

@@ -2,7 +2,7 @@ import { ntfyConfigSchema, resolveNtfyCredential } from '@/server/notifications/
 import { sendNtfy } from '@/server/notifications/ntfy'
 
 const config = {
-  url: 'https://ntfy.example.test',
+  url: 'https://ntfy.sh/',
   topic: 'alerts',
   authMethod: 'token' as const,
   username: '',
@@ -15,6 +15,7 @@ describe('ntfy delivery', () => {
 
   afterEach(() => {
     globalThis.fetch = originalFetch
+    jest.restoreAllMocks()
   })
 
   test('publishes without optional fields, does not follow redirects, and bounds the request', async () => {
@@ -36,6 +37,34 @@ describe('ntfy delivery', () => {
     globalThis.fetch = jest.fn().mockResolvedValue({ ok: false, status: 503, json })
     await expect(sendNtfy(config, event)).rejects.toThrow('HTTP 503')
     expect(json).not.toHaveBeenCalled()
+  })
+
+  test('sends to the deployment-configured self-hosted server', async () => {
+    jest.replaceProperty(process, 'env', { ...process.env, NTFY_SERVER_URL: 'https://ntfy.example.test' })
+    const fetch = jest.fn().mockResolvedValue({ ok: true })
+    globalThis.fetch = fetch
+
+    await sendNtfy({ ...config, url: 'https://ntfy.example.test/' }, event)
+
+    expect(fetch).toHaveBeenCalledWith('https://ntfy.example.test/', expect.any(Object))
+  })
+
+  test('never contacts a destination that differs from the deployment configuration', async () => {
+    jest.replaceProperty(process, 'env', { ...process.env, NTFY_SERVER_URL: 'https://ntfy.example.test' })
+    const fetch = jest.fn()
+    globalThis.fetch = fetch
+
+    await expect(sendNtfy(config, event)).rejects.toThrow('does not match NTFY_SERVER_URL')
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  test('disables sending when the deployment endpoint is invalid', async () => {
+    jest.replaceProperty(process, 'env', { ...process.env, NTFY_SERVER_URL: 'invalid URL' })
+    const fetch = jest.fn()
+    globalThis.fetch = fetch
+
+    await expect(sendNtfy(config, event)).rejects.toThrow('does not match NTFY_SERVER_URL')
+    expect(fetch).not.toHaveBeenCalled()
   })
 
   test('retains existing credentials only for the same account and topic', () => {

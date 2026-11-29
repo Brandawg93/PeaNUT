@@ -59,6 +59,7 @@ export default function NotificationSettings({
   }
 
   const { ntfy } = draft
+  const { ntfyServerUrl } = settings
   const savedNtfy = settings.config.ntfy
   const keepsCredential =
     settings.hasCredential &&
@@ -137,33 +138,31 @@ export default function NotificationSettings({
               <input
                 type='checkbox'
                 checked={!!ntfy}
+                disabled={!ntfyServerUrl}
                 onChange={(event) =>
                   update({
-                    ntfy: event.target.checked
-                      ? (savedNtfy ?? {
-                          url: 'https://ntfy.sh',
-                          topic: '',
-                          authMethod: 'none',
-                          username: '',
-                          credential: '',
-                        })
-                      : null,
+                    ntfy:
+                      event.target.checked && ntfyServerUrl
+                        ? (savedNtfy ?? {
+                            url: ntfyServerUrl,
+                            topic: '',
+                            authMethod: 'none',
+                            username: '',
+                            credential: '',
+                          })
+                        : null,
                   })
                 }
               />
               ntfy
             </label>
+            {!ntfyServerUrl && <p role='alert'>{t('notifications.invalidServerUrl')}</p>}
             {ntfy && (
               <div className='space-y-3 rounded-md border p-3'>
                 <div className='space-y-1'>
                   <Label htmlFor={`${id}-url`}>{t('notifications.url')}</Label>
-                  <Input
-                    id={`${id}-url`}
-                    type='url'
-                    required
-                    value={ntfy.url}
-                    onChange={(event) => updateNtfy({ url: event.target.value })}
-                  />
+                  <Input id={`${id}-url`} type='url' readOnly value={ntfy.url} />
+                  <p className='text-muted-foreground text-sm'>{t('notifications.configuredByDeployment')}</p>
                 </div>
                 <div className='space-y-1'>
                   <Label htmlFor={`${id}-topic`}>{t('notifications.topic')}</Label>

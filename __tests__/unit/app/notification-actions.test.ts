@@ -8,7 +8,7 @@ jest.mock('@/server/settings')
 jest.mock('@/server/notifications/ntfy')
 
 const ntfy = {
-  url: 'https://ntfy.example.test',
+  url: 'https://ntfy.sh/',
   topic: 'ups-alerts',
   authMethod: 'token' as const,
   username: '',
@@ -49,4 +49,14 @@ test('rejects invalid changes before persisting and reports a failed write', asy
 
   jest.mocked(YamlSettings.prototype.set).mockReturnValue(false)
   await expect(saveNotifications(draft)).resolves.toEqual({ ok: false, error: 'notifications.notSaved' })
+})
+
+test('rejects a destination supplied by the client when it differs from the deployment endpoint', async () => {
+  const differentDestination = { ...ntfy, url: 'https://other.example.test' }
+  const expected = { ok: false, error: 'notifications.untrustedDestination' }
+
+  await expect(saveNotifications({ ...draft, ntfy: differentDestination })).resolves.toEqual(expected)
+  await expect(testNotification(differentDestination)).resolves.toEqual(expected)
+  expect(YamlSettings.prototype.set).not.toHaveBeenCalled()
+  expect(sendNtfy).not.toHaveBeenCalled()
 })

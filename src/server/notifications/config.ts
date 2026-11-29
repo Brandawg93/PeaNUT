@@ -1,20 +1,35 @@
 import { z } from 'zod'
 
-const ntfyFields = {
-  url: z.string().refine((value) => {
-    try {
-      const url = new URL(value)
-      return (
-        (url.protocol === 'http:' || url.protocol === 'https:') &&
-        !url.username &&
-        !url.password &&
-        !url.search &&
-        !url.hash
-      )
-    } catch {
-      return false
+function normalizeNtfyUrl(value: string): string | null {
+  try {
+    const url = new URL(value)
+    if (
+      (url.protocol === 'http:' || url.protocol === 'https:') &&
+      !url.username &&
+      !url.password &&
+      !url.search &&
+      !url.hash
+    ) {
+      return url.href
     }
-  }, 'Enter the ntfy server URL without credentials, a query, or a fragment.'),
+  } catch {
+    return null
+  }
+
+  return null
+}
+
+export function getNtfyServerUrl(): string | null {
+  return normalizeNtfyUrl(process.env.NTFY_SERVER_URL ?? 'https://ntfy.sh')
+}
+
+const ntfyFields = {
+  url: z.string().transform((value, ctx) => {
+    const url = normalizeNtfyUrl(value)
+    if (url) return url
+    ctx.addIssue({ code: 'custom', message: 'Invalid ntfy server URL.' })
+    return z.NEVER
+  }),
   topic: z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/, 'Enter a valid ntfy topic.'),
   authMethod: z.enum(['none', 'token', 'password']).default('none'),
   username: z.string().default(''),
@@ -53,13 +68,15 @@ export type NtfyConfig = z.output<typeof ntfyConfigSchema>
 export function readNotificationConfig(value: unknown) {
   const monitoring = monitoringSchema.safeParse(value)
   const ntfyValue = value && typeof value === 'object' && 'ntfy' in value ? value.ntfy : null
-  const ntfy = ntfyConfigSchema.nullish().safeParse(ntfyValue)
+  const parsedNtfy = ntfyConfigSchema.nullish().safeParse(ntfyValue)
+  const ntfy = parsedNtfy.success ? parsedNtfy.data : null
+  const disallowedDestination = !!ntfy && ntfy.url !== getNtfyServerUrl()
   return {
     config: {
       ...(monitoring.success ? monitoring.data : monitoringSchema.parse({})),
-      ntfy: ntfy.success ? (ntfy.data ?? null) : null,
+      ntfy: disallowedDestination ? null : (ntfy ?? null),
     },
-    invalid: !monitoring.success || !ntfy.success,
+    invalid: !monitoring.success || !parsedNtfy.success || disallowedDestination,
   }
 }
 
@@ -80,6 +97,7 @@ export function resolveNtfyCredential(input: NtfyConfig, saved: NtfyConfig | nul
 
 export type NotificationSettingsView = {
   config: NotificationConfig
+  ntfyServerUrl: string | null
   hasCredential: boolean
   invalid: boolean
   servers: { address: string; name: string }[]

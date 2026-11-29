@@ -9,7 +9,7 @@ const servers = [
   { HOST: 'primary', PORT: 3493, NAME: 'Main rack' },
   { HOST: 'secondary', PORT: 3493 },
 ]
-const ntfy = { url: 'https://ntfy.example.test', topic: 'power', authMethod: 'token', credential: 'example-token' }
+const ntfy = { url: 'https://ntfy.sh/', topic: 'power', authMethod: 'token', credential: 'example-token' }
 const settings = { enabled: true, ntfy }
 const ups = { name: 'ups', description: '', vars: {}, rwVars: [], commands: [], clients: [] }
 
@@ -104,6 +104,20 @@ describe('NotificationMonitor', () => {
     ])
     expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('ntfy could not deliver'))
     expect(consoleError.mock.calls.flat().join(' ')).not.toContain('example-token')
+  })
+
+  test('ignores the previously saved destination after the deployment switches ntfy servers', async () => {
+    const env = jest.replaceProperty(process, 'env', { ...process.env, NTFY_SERVER_URL: 'https://other.example.test' })
+    primary.status = 'OB'
+
+    try {
+      await monitor.poll({ ...settings, stdout: true }, servers)
+    } finally {
+      env.restore()
+    }
+
+    expect(sendNtfy).not.toHaveBeenCalled()
+    expect(consoleLog).toHaveBeenCalledWith(expect.stringContaining('UPS on battery'))
   })
 
   test('skips disabled monitoring and allows stdout to work with a broken ntfy destination', async () => {

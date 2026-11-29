@@ -2,6 +2,7 @@
 
 import { canManageSettings } from '@/server/settings-access'
 import {
+  getNtfyServerUrl,
   notificationConfigSchema,
   ntfyConfigSchema,
   ntfyDraftSchema,
@@ -30,6 +31,7 @@ export async function loadNotifications(): Promise<NotificationSettingsView | nu
 
   return {
     config: { ...config, ntfy: config.ntfy && { ...config.ntfy, credential: '' } },
+    ntfyServerUrl: getNtfyServerUrl(),
     hasCredential: !!config.ntfy?.credential,
     invalid,
     servers: Array.from(new Map(servers.map((server) => [server.address, server])).values()),
@@ -44,6 +46,9 @@ export async function saveNotifications(input: unknown): Promise<NotificationAct
 
   const draft = ntfyDraftSchema.nullable().safeParse(input.ntfy)
   if (!draft.success) return { ok: false, error: 'notifications.invalidDestination' }
+  if (draft.data && draft.data.url !== getNtfyServerUrl()) {
+    return { ok: false, error: 'notifications.untrustedDestination' }
+  }
   const settings = new YamlSettings(settingsFile)
   const saved = readNotificationConfig(settings.get('NOTIFICATIONS')).config
   const ntfy = draft.data && resolveNtfyCredential(draft.data, saved.ntfy)
@@ -57,6 +62,7 @@ export async function testNotification(input: unknown): Promise<NotificationActi
   if (!(await canManageSettings())) return { ok: false, error: 'notifications.unauthorized' }
   const draft = ntfyDraftSchema.safeParse(input)
   if (!draft.success) return { ok: false, error: 'notifications.invalidDestination' }
+  if (draft.data.url !== getNtfyServerUrl()) return { ok: false, error: 'notifications.untrustedDestination' }
 
   const settings = new YamlSettings(settingsFile)
   const saved = readNotificationConfig(settings.get('NOTIFICATIONS')).config
