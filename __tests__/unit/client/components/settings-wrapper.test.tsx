@@ -34,6 +34,11 @@ const renderComponent = () =>
         updateServersAction={mockUpdateServersAction}
         testConnectionAction={mockTestConnectionAction}
         testInfluxConnectionAction={mockTestInfluxConnectionAction}
+        notificationActions={{
+          loadNotifications: jest.fn(),
+          saveNotifications: jest.fn(),
+          testNotification: jest.fn(),
+        }}
       />
     </LanguageContext.Provider>
   )

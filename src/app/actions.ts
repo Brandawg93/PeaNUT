@@ -3,6 +3,7 @@
 import InfluxWriter from '@/server/influxdb'
 import { Nut } from '@/server/nut'
 import { YamlSettings, SettingsType } from '@/server/settings'
+import { canManageSettings } from '@/server/settings-access'
 import {
   DEVICE,
   server,
@@ -513,21 +514,27 @@ export async function checkSettings(): Promise<boolean> {
 }
 
 export async function getSettings<K extends keyof SettingsType>(key: K): Promise<SettingsType[K]> {
+  if (typeof key !== 'string' || key === 'NOTIFICATIONS')
+    throw new Error('Use notification settings to read this setting.')
   const settings = getCachedSettings()
   return settings.get(key)
 }
 
 export async function setSettings<K extends keyof SettingsType>(key: K, value: SettingsType[K]): Promise<void> {
+  if (typeof key !== 'string' || key === 'NOTIFICATIONS')
+    throw new Error('Use notification settings to update this setting.')
   const settings = getCachedSettings()
   settings.set(key, value)
 }
 
 export async function exportSettings(): Promise<string> {
+  if (!(await canManageSettings())) throw new Error('Unauthorized')
   const settings = getCachedSettings()
   return settings.export()
 }
 
 export async function importSettings(settings: string): Promise<void> {
+  if (!(await canManageSettings())) throw new Error('Unauthorized')
   const yamlSettings = getCachedSettings()
   yamlSettings.import(settings)
 }
@@ -539,6 +546,8 @@ export async function updateServers(servers: Array<server>) {
 }
 
 export async function deleteSettings(key: keyof SettingsType) {
+  if (typeof key !== 'string' || key === 'NOTIFICATIONS')
+    throw new Error('Use notification settings to update this setting.')
   const settings = getCachedSettings()
   settings.delete(key)
 }

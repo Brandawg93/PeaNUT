@@ -104,6 +104,7 @@ With Docker running, install the Playwright browsers with `pnpm exec playwright 
 | SSL_CERT_PATH       | undefined | Path to SSL certificate file                      |
 | SSL_KEY_PATH        | undefined | Path to SSL private key file                      |
 | DISABLE_CONFIG_FILE | undefined | If set to 'true', disables all config file saving |
+| NOTIFICATIONS       | undefined | Notification settings as a JSON object            |
 | DEBUG               | false     | Enable debug logging for server components        |
 
 ## Reverse Proxies
@@ -115,6 +116,33 @@ For detailed reverse proxy configuration instructions, see the [Reverse Proxy Se
 ## Configuration
 
 Configuration is primarily done via the UI, but manual configuration can be done via the `/config/settings.yml` file within the container. More information can be found on the [wiki](https://github.com/Brandawg93/PeaNUT/wiki/YAML-Configuration).
+
+### Notifications
+
+Open **Settings → Notifications**, enable ntfy, and enter the ntfy server’s base URL and the topic you subscribe to. Use a protected topic and HTTPS when sending credentials. **Send test** checks that ntfy accepts a message with your current form settings. Choose your alerts, enable notifications, and click **Apply**. You can also send alerts to the PeaNUT log.
+
+- **UPS power** alerts when a UPS switches to battery and when line power returns.
+- **Low battery runtime** alerts once per battery outage when the reported runtime falls below the selected threshold.
+- **NUT server reachability** alerts when an enabled NUT server becomes unreachable and when it responds again.
+
+PeaNUT checks every 10 seconds and tracks alert state in memory. If monitoring starts while a UPS is already on battery or a NUT server is down, PeaNUT reports that condition on its first successful observation. PeaNUT and the notification destination need to be reachable for delivery during an outage. Failed sends are logged.
+
+For manual configuration, add a `NOTIFICATIONS` object to `settings.yml` or pass the equivalent JSON through the `NOTIFICATIONS` environment variable. As with other settings, YAML values take precedence over the environment.
+
+```yaml
+NOTIFICATIONS:
+  enabled: true
+  power: true
+  reachability: true
+  lowRuntimeMinutes: 5
+  ntfy:
+    url: https://ntfy.example.com
+    topic: my-ups-alerts
+    authMethod: token
+    credential: replace-with-your-ntfy-token
+```
+
+Set `lowRuntimeMinutes` to `null` to turn off the runtime alert. Omit `server` to monitor all enabled NUT servers, or use a `host:port` value to monitor one. For ntfy authentication, use `authMethod: password` with `username` and `credential`, or `authMethod: none` for a server without authentication. Configuration exports include saved credentials.
 
 ## Authentication
 
