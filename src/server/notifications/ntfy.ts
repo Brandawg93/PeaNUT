@@ -11,7 +11,8 @@ export async function sendNtfy(config: NtfyConfig, notification: Notification): 
   if (config.authMethod === 'token') {
     headers.set('Authorization', `Bearer ${config.credential}`)
   } else if (config.authMethod === 'password') {
-    headers.set('Authorization', `Basic ${Buffer.from(`${config.username}:${config.credential}`).toString('base64')}`)
+    const credentials = Buffer.from(`${config.username}:${config.credential}`).toString('base64')
+    headers.set('Authorization', `Basic ${credentials}`)
   }
 
   const response = await fetch(serverUrl, {

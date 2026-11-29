@@ -1,6 +1,6 @@
 import type { server } from '@/common/types'
 import { Nut } from '@/server/nut'
-import { readNotificationConfig } from './config'
+import { readNotificationConfig, type NotificationConfig } from './config'
 import { sendNtfy, type Notification } from './ntfy'
 
 type DeviceState = { onBattery: boolean; lowRuntimeAlerted: boolean }
@@ -68,77 +68,97 @@ export class NotificationMonitor {
       }
     }
 
-    await Promise.all(
-      Array.from(selected, async ([address, server]) => {
-        const readings = await readServer(
-          server,
-          config.power || config.lowRuntimeMinutes !== null,
-          config.lowRuntimeMinutes !== null
-        ).catch(() => null)
+    await Promise.all(Array.from(selected, ([address, server]) => this.pollServer(address, server, config)))
+  }
 
-        const reachable = readings !== null
-        const wasReachable = this.reachability.get(address)
-        this.reachability.set(address, reachable)
+  private async pollServer(address: string, server: server, config: NotificationConfig): Promise<void> {
+    const readings = await readServer(
+      server,
+      config.power || config.lowRuntimeMinutes !== null,
+      config.lowRuntimeMinutes !== null
+    ).catch(() => null)
 
-        const alerts: Notification[] = []
-        const label = server.NAME ? `${server.NAME} (${address})` : address
-        if (config.reachability && !reachable && wasReachable !== false) {
-          alerts.push({ title: 'NUT server unreachable', message: label })
-        }
-        if (config.reachability && reachable && wasReachable === false) {
-          alerts.push({ title: 'NUT server reachable again', message: label })
-        }
+    const label = server.NAME ? `${server.NAME} (${address})` : address
+    const alerts: Notification[] = []
+    const reachabilityAlert = this.updateReachability(address, label, readings !== null, config.reachability)
+    if (reachabilityAlert) alerts.push(reachabilityAlert)
+    if (readings) this.recordDeviceReadings(address, label, readings, config, alerts)
 
-        const states = this.devices.get(address) ?? new Map<string, DeviceState>()
-        if (readings) {
-          const names = new Set(readings.map(({ name }) => name))
-          for (const name of states.keys()) {
-            if (!names.has(name)) states.delete(name)
-          }
-        }
-        this.devices.set(address, states)
-        for (const { name, status, runtimeSeconds } of readings ?? []) {
-          const flags = status?.split(/\s+/)
-          const onBattery = flags?.includes('OB') === true
-          if (!onBattery && !flags?.includes('OL')) continue
+    // Preserve alert order within a server while allowing other servers to deliver independently.
+    await alerts.reduce((delivery, alert) => delivery.then(() => deliverAlert(config, alert)), Promise.resolve())
+  }
 
-          const previous = states.get(name)
-          const device = `${name} on ${label}`
-          if (config.power && onBattery && !previous?.onBattery) {
-            alerts.push({ title: 'UPS on battery', message: device })
-          } else if (config.power && !onBattery && previous?.onBattery) {
-            alerts.push({ title: 'UPS power restored', message: device })
-          }
+  private updateReachability(
+    address: string,
+    label: string,
+    reachable: boolean,
+    enabled: boolean
+  ): Notification | undefined {
+    const wasReachable = this.reachability.get(address)
+    this.reachability.set(address, reachable)
+    if (!enabled) return
 
-          let lowRuntimeAlerted = onBattery && (previous?.lowRuntimeAlerted ?? false)
-          const minutes = config.lowRuntimeMinutes
-          if (
-            onBattery &&
-            !lowRuntimeAlerted &&
-            minutes !== null &&
-            runtimeSeconds !== undefined &&
-            runtimeSeconds < minutes * 60
-          ) {
-            alerts.push({
-              title: 'UPS battery runtime low',
-              message: `${device} has ${runtimeSeconds} seconds remaining.`,
-            })
-            lowRuntimeAlerted = true
-          }
-          states.set(name, { onBattery, lowRuntimeAlerted })
-        }
+    if (!reachable && wasReachable !== false) return { title: 'NUT server unreachable', message: label }
+    if (reachable && wasReachable === false) return { title: 'NUT server reachable again', message: label }
+  }
 
-        for (const alert of alerts) {
-          if (config.stdout) console.log(`PeaNUT notifications: ${alert.title} — ${alert.message}`)
-          if (config.ntfy) {
-            try {
-              await sendNtfy(config.ntfy, alert)
-            } catch {
-              console.error(`PeaNUT notifications: ntfy could not deliver “${alert.title}”.`)
-            }
-          }
-        }
-      })
-    )
+  private recordDeviceReadings(
+    address: string,
+    label: string,
+    readings: DeviceReading[],
+    config: NotificationConfig,
+    alerts: Notification[]
+  ): void {
+    const states = this.devices.get(address) ?? new Map<string, DeviceState>()
+    this.devices.set(address, states)
+    const names = new Set(readings.map(({ name }) => name))
+    for (const name of states.keys()) {
+      if (!names.has(name)) states.delete(name)
+    }
+    for (const reading of readings) {
+      recordDeviceReading(states, reading, label, config, alerts)
+    }
+  }
+}
+
+function recordDeviceReading(
+  states: Map<string, DeviceState>,
+  { name, status, runtimeSeconds }: DeviceReading,
+  label: string,
+  config: NotificationConfig,
+  alerts: Notification[]
+): void {
+  const flags = status?.split(/\s+/)
+  const onBattery = flags?.includes('OB') === true
+  if (!onBattery && !flags?.includes('OL')) return
+
+  const previous = states.get(name)
+  const device = `${name} on ${label}`
+  if (config.power && onBattery !== (previous?.onBattery ?? false)) {
+    alerts.push({ title: onBattery ? 'UPS on battery' : 'UPS power restored', message: device })
+  }
+
+  const minutes = config.lowRuntimeMinutes
+  const lowRuntime =
+    onBattery &&
+    !previous?.lowRuntimeAlerted &&
+    minutes !== null &&
+    runtimeSeconds !== undefined &&
+    runtimeSeconds < minutes * 60
+  if (lowRuntime) {
+    alerts.push({ title: 'UPS battery runtime low', message: `${device} has ${runtimeSeconds} seconds remaining.` })
+  }
+
+  states.set(name, { onBattery, lowRuntimeAlerted: onBattery && (lowRuntime || previous?.lowRuntimeAlerted === true) })
+}
+
+async function deliverAlert(config: NotificationConfig, alert: Notification): Promise<void> {
+  if (config.stdout) console.log(`PeaNUT notifications: ${alert.title} — ${alert.message}`)
+  if (!config.ntfy) return
+
+  try {
+    await sendNtfy(config.ntfy, alert)
+  } catch {
+    console.error(`PeaNUT notifications: ntfy could not deliver “${alert.title}”.`)
   }
 }

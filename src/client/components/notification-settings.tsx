@@ -24,7 +24,7 @@ export default function NotificationSettings({
   loadNotifications,
   saveNotifications,
   testNotification,
-}: NotificationSettingsProps) {
+}: Readonly<NotificationSettingsProps>) {
   const { t } = useTranslation(useContext(LanguageContext))
   const id = useId()
   const [settings, setSettings] = useState<NotificationSettingsView | null>(null)
@@ -154,7 +154,7 @@ export default function NotificationSettings({
                   })
                 }
               />
-              ntfy
+              <span>ntfy</span>
             </label>
             {!ntfyServerUrl && <p role='alert'>{t('notifications.invalidServerUrl')}</p>}
             {ntfy && (

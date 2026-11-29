@@ -175,8 +175,8 @@ export class YamlSettings {
       }
     } catch (error) {
       // YAML parser messages can include the source line, including stored credentials.
-      const message =
-        error instanceof Error ? (error.name === 'YAMLException' ? 'Invalid YAML.' : error.message) : String(error)
+      let message = error instanceof Error ? error.message : String(error)
+      if (error instanceof Error && error.name === 'YAMLException') message = 'Invalid YAML.'
       this.debug.error('Error loading settings file', { error: message })
       console.error('Error loading settings file:', message)
     }

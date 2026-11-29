@@ -106,6 +106,31 @@ describe('NotificationMonitor', () => {
     expect(consoleError.mock.calls.flat().join(' ')).not.toContain('example-token')
   })
 
+  test('sends alerts for one server in order even when the first delivery fails', async () => {
+    primary.status = 'OB'
+    primary.runtime = '180'
+    const started = Promise.withResolvers<void>()
+    const firstDelivery = Promise.withResolvers<void>()
+    jest.mocked(sendNtfy).mockImplementationOnce(() => {
+      started.resolve()
+      return firstDelivery.promise
+    })
+
+    const poll = monitor.poll(settings, servers)
+    await started.promise
+    try {
+      expect(sendNtfy).toHaveBeenCalledTimes(1)
+    } finally {
+      firstDelivery.reject(new Error('Delivery failed'))
+      await poll
+    }
+
+    expect(jest.mocked(sendNtfy).mock.calls.map(([, event]) => event.title)).toEqual([
+      'UPS on battery',
+      'UPS battery runtime low',
+    ])
+  })
+
   test('ignores the previously saved destination after the deployment switches ntfy servers', async () => {
     const env = jest.replaceProperty(process, 'env', { ...process.env, NTFY_SERVER_URL: 'https://other.example.test' })
     primary.status = 'OB'
