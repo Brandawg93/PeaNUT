@@ -3,8 +3,25 @@ services:
     image: brandawg93/nut-upsd:latest
     container_name: nut-upsd
     volumes:
-      - ./config:/etc/nut
+      - ./config:/fixtures:ro
+    entrypoint:
+      - /sbin/tini
+      - --
+      - /bin/sh
+      - -ec
+      - |
+        cp /fixtures/.setup /fixtures/nut.conf /fixtures/ups.conf /fixtures/upsd.conf /fixtures/dummy* /etc/nut/
+        API_PASSWORD=$${API_PASSWORD:-$$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')}
+        export API_PASSWORD
+        printf '[admin]\n  password = %s\n  actions = set\n  actions = fsd\n  instcmds = all\n  upsmon primary\n' "$$API_PASSWORD" > /etc/nut/upsd.users
+        printf 'MONITOR ups@localhost 1 admin %s primary\nRUN_AS_USER nut\n' "$$API_PASSWORD" > /etc/nut/upsmon.conf
+        exec /usr/local/bin/entrypoint.sh
     environment:
-      - API_PASSWORD=nut_test
+      API_PASSWORD: ${PEANUT_TEST_NUT_PASSWORD:-}
+    healthcheck:
+      test: ['CMD', 'upsc', 'ups@localhost', 'ups.status']
+      interval: 1s
+      timeout: 3s
+      retries: 30
     ports:
       - 3493:3493
