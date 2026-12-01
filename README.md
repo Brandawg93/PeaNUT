@@ -100,6 +100,7 @@ With Docker running, install the Playwright browsers with `pnpm exec playwright 
 | WEB_USERNAME        | undefined       | Initial username (used for auto-creation)         |
 | WEB_PASSWORD        | undefined       | Initial password (used for auto-creation)         |
 | AUTH_DISABLED       | false           | Set to 'true' to disable authentication           |
+| AUTH_SECRET         | Generated       | Keeps browser sessions valid across restarts      |
 | BASE_PATH           | undefined       | Base path for reverse proxy                       |
 | SSL_CERT_PATH       | undefined       | Path to SSL certificate file                      |
 | SSL_KEY_PATH        | undefined       | Path to SSL private key file                      |
@@ -156,6 +157,12 @@ On the first run, if no user is configured, you will be automatically redirected
 ### Automated Creation
 
 You can skip the manual setup by providing `WEB_USERNAME` and `WEB_PASSWORD` as environment variables. PeaNUT will automatically create the user account on startup if it doesn't already exist.
+
+### Keeping Sessions Across Restarts
+
+When `AUTH_SECRET` is unset, PeaNUT generates a secret in memory. After a restart, the new secret invalidates existing browser sessions and users need to sign in again.
+
+To keep unexpired sessions valid across restarts, generate a secret once with `openssl rand -base64 32` and set `AUTH_SECRET` to that value in your deployment's environment configuration. Keep the value private and reuse it on each restart. If you run multiple replicas of the same PeaNUT instance, give each replica the same value. Changing the value invalidates existing sessions.
 
 ### Disabling Authentication
 
