@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test'
-import WebSocket from 'ws'
-import { receiveWebSocketMessage } from '../../helpers/websocket'
+import { createTestWebSocket, receiveWebSocketMessage } from '../../helpers/websocket'
 
 test.describe('WebSocket', () => {
   test('should handle websocket connection', async ({ request }) => {
@@ -10,9 +9,7 @@ test.describe('WebSocket', () => {
   })
 
   test('forwards commands to the configured NUT server', async ({ baseURL }) => {
-    const url = new URL('/api/ws', baseURL)
-    url.protocol = 'ws:'
-    const socket = new WebSocket(url)
+    const socket = createTestWebSocket(baseURL, '/api/ws')
 
     try {
       const response = await new Promise<string>((resolve, reject) => {
