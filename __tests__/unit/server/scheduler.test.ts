@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-import { ToadScheduler, SimpleIntervalJob, Task } from 'toad-scheduler'
+import { ToadScheduler, SimpleIntervalJob, Task, AsyncTask } from 'toad-scheduler'
 import { getDevices } from '@/app/actions'
 import InfluxWriter from '@/server/influxdb'
 import { DEFAULT_INFLUX_INTERVAL } from '@/common/constants'
@@ -22,6 +22,7 @@ jest.mock('toad-scheduler', () => {
       task,
       id,
     })),
+    AsyncTask: jest.fn().mockImplementation((name, func) => ({ name, func })),
     Task: jest.fn().mockImplementation((name, func) => ({
       name,
       func,
@@ -156,6 +157,21 @@ describe('Scheduler', () => {
     expect(mockToadScheduler.addSimpleIntervalJob).toHaveBeenCalled()
   })
 
+  test('runs notifications as one awaited job and leaves it in place on settings changes', () => {
+    jest.isolateModules(() => {
+      require('@/server/scheduler')
+    })
+
+    expect(AsyncTask).toHaveBeenCalledWith('notifications', expect.any(Function), expect.any(Function))
+    expect(SimpleIntervalJob).toHaveBeenCalledWith(
+      { seconds: 10, runImmediately: true },
+      expect.objectContaining({ name: 'notifications' }),
+      { id: 'notifications', preventOverrun: true }
+    )
+    onChangeFn?.()
+    expect(AsyncTask).toHaveBeenCalledTimes(1)
+  })
+
   test('should create a task that writes to InfluxDB', async () => {
     const mockWritePoint = jest.fn().mockResolvedValue({})
     const mockClose = jest.fn().mockResolvedValue({})
@@ -201,7 +217,7 @@ describe('Scheduler', () => {
 
       // Check if job was removed and added again
       expect(mockToadScheduler.existsById).toHaveBeenCalledWith('id_1')
-      expect(mockToadScheduler.addSimpleIntervalJob).toHaveBeenCalledTimes(2) // Once on init, once on change
+      expect(mockToadScheduler.addSimpleIntervalJob).toHaveBeenCalledTimes(3)
     }
   })
 

@@ -1,10 +1,11 @@
-import { ToadScheduler, SimpleIntervalJob, Task } from 'toad-scheduler'
+import { ToadScheduler, SimpleIntervalJob, Task, AsyncTask } from 'toad-scheduler'
 import { watch } from 'chokidar'
 import { YamlSettings } from '@/server/settings'
 import { getDevices } from '@/app/actions'
 import InfluxWriter from '@/server/influxdb'
 import { DEFAULT_INFLUX_INTERVAL } from '@/common/constants'
 import { createDebugLogger } from '@/server/debug'
+import { NotificationMonitor } from '@/server/notifications/monitor'
 
 const settingsFile = process.env.SETTINGS_FILE || './config/settings.yml'
 const debug = createDebugLogger('SCHEDULER')
@@ -81,6 +82,22 @@ const addOrUpdateJob = (interval: number) => {
 }
 
 addOrUpdateJob(influxInterval)
+
+const notifications = new NotificationMonitor()
+const notificationTask = new AsyncTask(
+  'notifications',
+  async () => {
+    const taskSettings = new YamlSettings(settingsFile)
+    await notifications.poll(taskSettings.get('NOTIFICATIONS'), taskSettings.get('NUT_SERVERS'))
+  },
+  () => console.error('PeaNUT notifications: unable to complete the notification poll.')
+)
+scheduler.addSimpleIntervalJob(
+  new SimpleIntervalJob({ seconds: 10, runImmediately: true }, notificationTask, {
+    id: 'notifications',
+    preventOverrun: true,
+  })
+)
 
 // Define the task to check and update the interval
 const watcher = watch(settingsFile)
