@@ -104,6 +104,7 @@
     "@types/react-dom": "^19.3.0",
     "@types/swagger-ui-react": "^5.18.0",
     "@types/ws": "^8.18.2",
+    "@typescript/native": "npm:typescript@7.0.2",
     "concurrently": "^10.0.7",
     "eslint": "^10.15.0",
     "eslint-config-next": "^16.4.6",
@@ -129,7 +130,7 @@
     "tailwindcss": "^4.3.5",
     "ts-jest": "^29.4.15",
     "ts-node": "^10.9.2",
-    "typescript": "~6.0.3",
+    "typescript": "npm:@typescript/typescript6@~6.0.2",
     "typescript-eslint": "^8.74.0"
   },
   "lint-staged": {
