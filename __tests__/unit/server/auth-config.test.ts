@@ -52,8 +52,13 @@ describe('auth-config', () => {
         return array
       })
 
+      const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {})
+
       ensureAuthSecret()
 
+      const secret = Buffer.from(mockRandomBytes).toString('base64')
+      expect(logSpy.mock.calls.flat().join(' ')).not.toContain(secret)
+      logSpy.mockRestore()
       expect(mockGetRandomValues).toHaveBeenCalledWith(expect.any(Uint8Array))
       expect(mockGetRandomValues.mock.calls[0][0].length).toBe(32)
       expect(process.env.AUTH_SECRET).toBe(Buffer.from(mockRandomBytes).toString('base64'))
@@ -62,8 +67,12 @@ describe('auth-config', () => {
     it('should not generate a new AUTH_SECRET if it already exists', () => {
       const existingSecret = 'existing-secret'
       process.env.AUTH_SECRET = existingSecret
+      const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {})
 
       ensureAuthSecret()
+
+      expect(logSpy.mock.calls.flat().join(' ')).not.toContain(existingSecret)
+      logSpy.mockRestore()
 
       expect(mockGetRandomValues).not.toHaveBeenCalled()
       expect(process.env.AUTH_SECRET).toBe(existingSecret)
