@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import WebSocket from 'ws'
+import { receiveWebSocketMessage } from '../../helpers/websocket'
 
 test.describe('WebSocket', () => {
   test('should handle websocket connection', async ({ request }) => {
@@ -33,20 +34,7 @@ test.describe('WebSocket', () => {
   })
 
   test('rejects connections to servers outside the allow-list', async ({ baseURL }) => {
-    const url = new URL('/api/ws?nutHost=not-allowed.invalid&nutPort=3493', baseURL)
-    url.protocol = 'ws:'
-    const socket = new WebSocket(url)
-
-    try {
-      const message = await new Promise<string>((resolve, reject) => {
-        socket.on('message', (data) => resolve(data.toString()))
-        socket.on('error', reject)
-        socket.on('close', () => reject(new Error('WebSocket closed before the error message')))
-      })
-
-      expect(JSON.parse(message)).toEqual({ type: 'error', message: 'Connection to this server is not allowed' })
-    } finally {
-      socket.terminate()
-    }
+    const message = await receiveWebSocketMessage(baseURL, '/api/ws?nutHost=not-allowed.invalid&nutPort=3493')
+    expect(JSON.parse(message)).toEqual({ type: 'error', message: 'Connection to this server is not allowed' })
   })
 })

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import WebSocket from 'ws'
+import { receiveWebSocketMessage } from '../helpers/websocket'
 
 const hostname = process.env.HOSTNAME ?? 'localhost'
 const port = process.env.PORT ?? '3000'
@@ -27,20 +27,7 @@ test.describe('Auth Enabled', () => {
   })
 
   test('rejects unauthenticated WebSocket connections', async ({ baseURL }) => {
-    const url = new URL('/api/ws', baseURL)
-    url.protocol = 'ws:'
-    const socket = new WebSocket(url)
-
-    try {
-      const message = await new Promise<string>((resolve, reject) => {
-        socket.on('message', (data) => resolve(data.toString()))
-        socket.on('error', reject)
-        socket.on('close', () => reject(new Error('WebSocket closed before the error message')))
-      })
-
-      expect(JSON.parse(message)).toEqual({ type: 'error', message: 'Unauthorized' })
-    } finally {
-      socket.terminate()
-    }
+    const message = await receiveWebSocketMessage(baseURL, '/api/ws')
+    expect(JSON.parse(message)).toEqual({ type: 'error', message: 'Unauthorized' })
   })
 })
