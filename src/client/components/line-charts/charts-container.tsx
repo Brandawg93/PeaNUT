@@ -6,6 +6,7 @@ import VoltsChart from '@/client/components/line-charts/volts-chart'
 import WattsChart from '@/client/components/line-charts/watts-chart'
 import VoltAmpsChart from '@/client/components/line-charts/volt-amps-chart'
 import TemperatureChart from '@/client/components/line-charts/temperature-chart'
+import LoadChart from '@/client/components/line-charts/load-chart'
 
 type Props = Readonly<{
   vars: VARS
@@ -14,6 +15,8 @@ type Props = Readonly<{
 }>
 
 export default function ChartsContainer({ vars, data, name }: Props) {
+  const status = vars['ups.status']?.value?.toString()
+
   const voltageWrapper = useMemo(
     () =>
       vars['input.voltage'] ? (
@@ -25,12 +28,13 @@ export default function ChartsContainer({ vars, data, name }: Props) {
             outputVoltage={+vars['output.voltage']?.value}
             outputVoltageNominal={+vars['output.voltage.nominal']?.value}
             updated={data.updated}
+            status={status}
           />
         </div>
       ) : (
         <></>
       ),
-    [vars, data.updated, name]
+    [vars, data.updated, name, status]
   )
 
   const temperatureWrapper = useMemo(() => {
@@ -48,10 +52,11 @@ export default function ChartsContainer({ vars, data, name }: Props) {
           ambientTemperature={hasAmbientTemperature ? +hasAmbientTemperature.value : undefined}
           batteryTemperature={hasBatteryTemperature ? +hasBatteryTemperature.value : undefined}
           updated={data.updated}
+          status={status}
         />
       </div>
     )
-  }, [vars, data.updated, name])
+  }, [vars, data.updated, name, status])
 
   const wattsWrapper = useMemo(
     () =>
@@ -62,12 +67,13 @@ export default function ChartsContainer({ vars, data, name }: Props) {
             realpower={+vars['ups.realpower'].value}
             realpowerNominal={+vars['ups.realpower.nominal']?.value}
             updated={data.updated}
+            status={status}
           />
         </div>
       ) : (
         <></>
       ),
-    [vars, data.updated, name]
+    [vars, data.updated, name, status]
   )
 
   const voltAmpsWrapper = useMemo(
@@ -79,12 +85,25 @@ export default function ChartsContainer({ vars, data, name }: Props) {
             power={+vars['ups.power'].value}
             powerNominal={+vars['ups.power.nominal']?.value}
             updated={data.updated}
+            status={status}
           />
         </div>
       ) : (
         <></>
       ),
-    [vars, data.updated, name]
+    [vars, data.updated, name, status]
+  )
+
+  const loadWrapper = useMemo(
+    () =>
+      vars['ups.load'] ? (
+        <div className='mb-4'>
+          <LoadChart id={name} load={+vars['ups.load'].value} updated={data.updated} status={status} />
+        </div>
+      ) : (
+        <></>
+      ),
+    [vars, data.updated, name, status]
   )
 
   return (
@@ -93,6 +112,7 @@ export default function ChartsContainer({ vars, data, name }: Props) {
       {temperatureWrapper}
       {wattsWrapper}
       {voltAmpsWrapper}
+      {loadWrapper}
     </>
   )
 }

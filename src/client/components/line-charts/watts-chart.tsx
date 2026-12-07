@@ -6,6 +6,7 @@ import LineChart from './line-chart-base'
 import type { LegendPayload } from 'recharts'
 import { useChartData } from './hooks/useChartData'
 import { BaseChartProps } from './types/chart-types'
+import { computeStatusSpans } from './utils/status-spans'
 
 type Props = Readonly<
   BaseChartProps & {
@@ -14,11 +15,11 @@ type Props = Readonly<
   }
 >
 
-export default function WattsChart({ id, realpower, realpowerNominal, updated }: Props) {
+export default function WattsChart({ id, realpower, realpowerNominal, updated, status }: Props) {
   const lng = useContext<string>(LanguageContext)
   const { t } = useTranslation(lng)
   const [showRealpower, setShowRealpower] = useState<boolean>(true)
-  const realpowerData = useChartData(id, updated, realpower)
+  const realpowerData = useChartData(id, updated, realpower, status)
 
   const referenceLineData = realpowerNominal
     ? [{ label: t('wattsChart.nominalRealpower'), value: realpowerNominal }]
@@ -35,6 +36,7 @@ export default function WattsChart({ id, realpower, realpowerNominal, updated }:
       id='watts-chart'
       onLegendClick={handleLegendClick}
       referenceLineData={referenceLineData}
+      statusSpans={computeStatusSpans(realpowerData)}
       config={{
         time: {
           label: 'Time',

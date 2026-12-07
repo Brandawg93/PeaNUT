@@ -28,6 +28,14 @@
     "ambientTemperature": "周囲温度",
     "batteryTemperature": "バッテリー温度"
   },
+  "loadChart": {
+    "load": "負荷",
+    "maxLoad": "最大負荷"
+  },
+  "lineChart": {
+    "onBattery": "バッテリー駆動",
+    "lowBattery": "バッテリー残量低下"
+  },
   "grid": {
     "key": "キー",
     "value": "値",
@@ -201,6 +209,7 @@
   "watts-chart": "有効電力",
   "volt-amps-chart": "皮相電力",
   "temperature-chart": "温度",
+  "load-chart": "負荷",
   "accordion-grid": "UPSデータ",
   "login": {
     "title": "続行するにはログインしてください。",
