@@ -64,10 +64,12 @@ export type VarDescription = {
 export type ChartField = (typeof CHART_FIELDS)[number]
 
 // One row per averaged period, oldest first, the same periods for every field. time: start of the period, in
-// ms since the epoch. A missing or null value: no readings of that field in that period.
+// ms since the epoch. A missing or null value: no readings of that field in that period. status: the last
+// on-battery `ups.status` of the period; missing when the UPS wasn't on battery in it.
 export type ChartHistory = Array<{
   time: number
   values: Partial<Record<ChartField, number | null>>
+  status?: string
 }>
 
 export type ChartHistoryResult =

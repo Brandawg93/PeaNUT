@@ -8,15 +8,25 @@ import {
   ChartLegend,
   ChartLegendContent,
 } from '@/client/components/ui/chart'
-import { CartesianGrid, Line, LineChart, XAxis, YAxis, ReferenceLine } from 'recharts'
+import { CartesianGrid, Line, LineChart, XAxis, YAxis, ReferenceArea, ReferenceLine } from 'recharts'
 import type { LegendPayload, XAxisProps } from 'recharts'
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/client/components/ui/accordion'
 import { useChartHistory } from '@/client/context/chart-history'
 import { LanguageContext } from '@/client/context/language'
 import { useTranslation } from 'react-i18next'
 import { getLocalStorageItem, setLocalStorageItem } from '@/lib/utils'
+import type { StatusSpan, StatusSpanKind } from './utils/status-spans'
 
 type ReferenceLineData = Array<{ label: string; value: number }>
+
+const statusSpanStyles: Record<StatusSpanKind, { fill: string; labelKey: string }> = {
+  OB: { fill: 'hsl(38deg 92% 50%)', labelKey: 'lineChart.onBattery' },
+  LB: { fill: 'var(--destructive)', labelKey: 'lineChart.lowBattery' },
+}
+
+// Recharts only accepts numbers/strings for ReferenceArea x1/x2, so Date times are converted
+// to epoch millis for both the data rows and the spans to keep the category values identical.
+const toTimeValue = (time: unknown) => (time instanceof Date ? time.getTime() : time)
 
 type Props = Readonly<{
   id: string
@@ -25,23 +35,18 @@ type Props = Readonly<{
   unit: string
   onLegendClick?: (payload: LegendPayload) => void
   referenceLineData?: ReferenceLineData
+  statusSpans?: ReadonlyArray<StatusSpan>
 }>
 
 export default function LineChartBase(props: Props) {
-  const { referenceLineData, id, config, data, unit, onLegendClick } = props
+  const { referenceLineData, statusSpans, id, config, data: rawData, unit, onLegendClick } = props
   const lng = useContext<string>(LanguageContext)
   const { t } = useTranslation(lng)
+  const data = rawData.map((row: Record<string, unknown>) => ({ ...row, time: toTimeValue(row.time) }))
   // Live points are evenly spaced, near enough. History is averaged over longer periods than they are apart,
   // so together they need a true time axis.
   const timeAxis: XAxisProps =
-    useChartHistory().length > 0
-      ? {
-          type: 'number',
-          scale: 'time',
-          domain: ['dataMin', 'dataMax'],
-          dataKey: (point: { time: Date }) => point.time.getTime(),
-        }
-      : { dataKey: 'time' }
+    useChartHistory().length > 0 ? { type: 'number', scale: 'time', domain: ['dataMin', 'dataMax'] } : {}
 
   // Track the previous id to detect changes
   const prevIdRef = useRef(id)
@@ -86,6 +91,7 @@ export default function LineChartBase(props: Props) {
               <ChartContainer config={config} className='mx-auto aspect-square h-96 w-full' dir='ltr'>
                 <LineChart accessibilityLayer data={data}>
                   <XAxis
+                    dataKey='time'
                     {...timeAxis}
                     tickLine={false}
                     axisLine={false}
@@ -129,6 +135,16 @@ export default function LineChartBase(props: Props) {
                       stroke='red'
                       label={line.label}
                       strokeDasharray='4 4'
+                    />
+                  ))}
+                  {statusSpans?.map((span) => (
+                    <ReferenceArea
+                      key={`${span.kind}-${span.x1.getTime()}`}
+                      x1={span.x1.getTime()}
+                      x2={span.x2.getTime()}
+                      fill={statusSpanStyles[span.kind].fill}
+                      fillOpacity={0.15}
+                      label={{ value: t(statusSpanStyles[span.kind].labelKey), position: 'insideTop', fontSize: 12 }}
                     />
                   ))}
                   <ChartTooltip

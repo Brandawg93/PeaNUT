@@ -31,6 +31,14 @@
     "ambientTemperature": "درجة حرارة المحيط",
     "batteryTemperature": "درجة حرارة البطارية"
   },
+  "loadChart": {
+    "load": "الحمل",
+    "maxLoad": "الحمل الأقصى"
+  },
+  "lineChart": {
+    "onBattery": "يعمل على البطارية",
+    "lowBattery": "البطارية منخفضة"
+  },
   "grid": {
     "key": "المفتاح",
     "value": "القيمة",
@@ -208,6 +216,7 @@
   "watts-chart": "القدرة الفعلية",
   "volt-amps-chart": "القدرة الظاهرية",
   "temperature-chart": "درجة الحرارة",
+  "load-chart": "الحمل",
   "accordion-grid": "بيانات UPS",
   "login": {
     "title": "يرجى تسجيل الدخول للمتابعة.",

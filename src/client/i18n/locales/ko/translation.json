@@ -28,6 +28,14 @@
     "ambientTemperature": "주변 온도",
     "batteryTemperature": "배터리 온도"
   },
+  "loadChart": {
+    "load": "부하",
+    "maxLoad": "최대 부하"
+  },
+  "lineChart": {
+    "onBattery": "배터리 사용 중",
+    "lowBattery": "배터리 부족"
+  },
   "grid": {
     "key": "키",
     "value": "값",
@@ -201,6 +209,7 @@
   "watts-chart": "유효 전력",
   "volt-amps-chart": "피상 전력",
   "temperature-chart": "온도",
+  "load-chart": "부하",
   "accordion-grid": "UPS 데이터",
   "login": {
     "title": "계속하려면 로그인하세요.",

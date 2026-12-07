@@ -15,17 +15,28 @@ let respond: (response: ServerResponse) => void
 const HEADER = [
   '#datatype,string,long,dateTime:RFC3339,double,string',
   '#group,false,false,false,false,true',
-  '#default,_result,,,,',
+  '#default,readings,,,,',
   ',result,table,_time,_value,_field',
 ]
 
 const csv = (rows: Array<[time: string, value: number | '', field: string]>) =>
   [...HEADER, ...rows.map(([time, value, field]) => `,,0,2026-01-01T${time}Z,${value},${field}`), ''].join('\r\n')
 
+const statusCsv = (rows: Array<[time: string, status: string]>) =>
+  [
+    '#datatype,string,long,dateTime:RFC3339,string',
+    '#group,false,false,false,false',
+    '#default,status,,,',
+    ',result,table,_time,_value',
+    ...rows.map(([time, status]) => `,,0,2026-01-01T${time}Z,${status}`),
+    '',
+  ].join('\r\n')
+
 const at = (time: string) => Date.parse(`2026-01-01T${time}Z`)
 
-const answer = (rows: Parameters<typeof csv>[0]) => {
-  respond = (response) => response.writeHead(200, { 'content-type': 'text/csv; charset=utf-8' }).end(csv(rows))
+const answer = (rows: Parameters<typeof csv>[0], statuses: Parameters<typeof statusCsv>[0] = []) => {
+  const body = statuses.length > 0 ? `${csv(rows)}\r\n${statusCsv(statuses)}` : csv(rows)
+  respond = (response) => response.writeHead(200, { 'content-type': 'text/csv; charset=utf-8' }).end(body)
 }
 
 beforeAll(async () => {
@@ -89,6 +100,9 @@ describe('InfluxReader', () => {
     expect(query).toContain('r._measurement == "ups" and r.server == "nut.example.lan:3493"')
     expect(query).toContain('r._field == "input.voltage" or r._field == "output.voltage"')
     expect(query).toContain('aggregateWindow(every: duration(v: "288s"), fn: mean, createEmpty: true')
+    expect(query).toContain('r._field == "ups.status"')
+    expect(query).toContain('r._value =~ /(^| )OB( |$)/')
+    expect(query).toContain('aggregateWindow(every: duration(v: "288s"), fn: last, createEmpty: false')
   })
 
   it('escapes names, so they cannot change the query', async () => {
@@ -113,6 +127,23 @@ describe('InfluxReader', () => {
       { time: at('00:00:00'), values: { 'input.voltage': 120.33, 'ups.realpower': null } },
       { time: at('00:00:20'), values: { 'input.voltage': null, 'ups.realpower': null } },
       { time: at('00:00:40'), values: { 'input.voltage': 122, 'ups.realpower': 300.5 } },
+    ])
+  })
+
+  it('adds the on-battery status to the periods that have one', async () => {
+    answer(
+      [
+        ['00:00:00', 230, 'input.voltage'],
+        ['00:00:20', 0, 'input.voltage'],
+        ['00:00:40', 230, 'input.voltage'],
+      ],
+      [['00:00:20', 'OB DISCHRG']]
+    )
+
+    expect(await read()).toEqual([
+      { time: at('00:00:00'), values: { 'input.voltage': 230 } },
+      { time: at('00:00:20'), values: { 'input.voltage': 0 }, status: 'OB DISCHRG' },
+      { time: at('00:00:40'), values: { 'input.voltage': 230 } },
     ])
   })
 

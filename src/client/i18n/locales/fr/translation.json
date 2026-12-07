@@ -28,6 +28,14 @@
     "ambientTemperature": "Température ambiante",
     "batteryTemperature": "Température de la batterie"
   },
+  "loadChart": {
+    "load": "Charge",
+    "maxLoad": "Charge maximale"
+  },
+  "lineChart": {
+    "onBattery": "Sur batterie",
+    "lowBattery": "Batterie faible"
+  },
   "grid": {
     "key": "Clé",
     "value": "Valeur",
@@ -199,6 +207,7 @@
   },
   "volt-amps-chart": "Puissance apparente",
   "temperature-chart": "Température",
+  "load-chart": "Charge",
   "volts-chart": "Tension",
   "watts-chart": "Puissance réelle",
   "accordion-grid": "Données onduleur",

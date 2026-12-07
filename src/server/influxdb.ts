@@ -129,7 +129,9 @@ export default class InfluxWriter {
 const HISTORY_TARGET_POINTS = 300
 const HISTORY_TIMEOUT_MS = 3000
 
-type HistoryRow = { _time: string; _field: ChartField; _value: number | null }
+type HistoryRow =
+  | { result: 'readings'; _time: string; _field: ChartField; _value: number | null }
+  | { result: 'status'; _time: string; _value: string }
 
 type HistoryQuery = {
   device: string // UPS name: the measurement InfluxWriter writes to
@@ -165,6 +167,8 @@ export class InfluxReader {
     // The flux template escapes the values. Grouping by field alone merges the series that a changed
     // UPS description (a tag) would otherwise split. Numbers only: a variable the driver reports as
     // text is stored as text and can't be averaged.
+    // Statuses can't be averaged either. Keeping only the on-battery ones means that an outage shorter than
+    // a window still marks it. One query for both, so that their windows start at the same times.
     const query = flux`import "types"
 from(bucket: ${this.bucket})
   |> range(start: ${fluxDuration(`-${rangeMinutes}m`)})
@@ -173,7 +177,19 @@ from(bucket: ${this.bucket})
   |> filter(fn: (r) => types.isType(v: r._value, type: "float"))
   |> group(columns: ["_field"])
   |> aggregateWindow(every: ${fluxDuration(`${window}s`)}, fn: mean, createEmpty: true, timeSrc: "_start")
-  |> keep(columns: ["_time", "_field", "_value"])`
+  |> keep(columns: ["_time", "_field", "_value"])
+  |> yield(name: "readings")
+from(bucket: ${this.bucket})
+  |> range(start: ${fluxDuration(`-${rangeMinutes}m`)})
+  |> filter(fn: (r) => r._measurement == ${device} and r.server == ${server})
+  |> filter(fn: (r) => r._field == "ups.status")
+  |> filter(fn: (r) => types.isType(v: r._value, type: "string"))
+  |> filter(fn: (r) => r._value =~ /(^| )OB( |$)/)
+  |> group(columns: ["_field"])
+  |> sort(columns: ["_time"])
+  |> aggregateWindow(every: ${fluxDuration(`${window}s`)}, fn: last, createEmpty: false, timeSrc: "_start")
+  |> keep(columns: ["_time", "_value"])
+  |> yield(name: "status")`
 
     return toChartHistory(await this.collect<HistoryRow>(query))
   }
@@ -219,14 +235,24 @@ from(bucket: ${this.bucket})
 
 function toChartHistory(rows: Array<HistoryRow>): ChartHistory {
   const byTime = new Map<number, ChartHistory[number]>()
-  for (const { _time, _field, _value } of rows) {
-    const time = Date.parse(_time)
+  const statuses = new Map<number, string>()
+  for (const historyRow of rows) {
+    const time = Date.parse(historyRow._time)
+    if (historyRow.result === 'status') {
+      statuses.set(time, historyRow._value)
+      continue
+    }
+    const { _field, _value } = historyRow
     let row = byTime.get(time)
     if (!row) {
       row = { time, values: {} }
       byTime.set(time, row)
     }
     row.values[_field] = _value === null ? null : Math.round(_value * 100) / 100
+  }
+  for (const [time, status] of statuses) {
+    const row = byTime.get(time)
+    if (row) row.status = status
   }
   const history = [...byTime.values()].sort((a, b) => a.time - b.time)
 

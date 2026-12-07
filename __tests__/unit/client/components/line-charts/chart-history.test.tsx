@@ -3,6 +3,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { QueryClient } from '@tanstack/react-query'
 import ChartsContainer from '@/client/components/line-charts/charts-container'
 import LineChartBase from '@/client/components/line-charts/line-chart-base'
+import type { StatusSpan } from '@/client/components/line-charts/utils/status-spans'
 import { useTimeRange } from '@/client/context/time-range'
 import { ChartHistory, ChartHistoryResult, DeviceData } from '@/common/types'
 import { renderWithProviders } from '../../../../utils/test-utils'
@@ -15,21 +16,31 @@ type ChartPoint = { time: Date } & Record<string, number | null | undefined | Da
 const NOW = Date.parse('2026-01-01T12:00:00Z')
 const MINUTE = 60 * 1000
 
-const chart = (id: string) => {
-  const calls = (LineChartBase as unknown as jest.Mock).mock.calls.filter(([props]) => props.id === id)
-  return calls.at(-1)![0].data as ChartPoint[]
-}
-// [whole minutes from NOW, value] for one line of a chart
-const line = (id: string, key: string) =>
-  chart(id).map((point) => [Math.round((point.time.getTime() - NOW) / MINUTE), point[key]])
+const minutesFromNow = (time: Date) => Math.round((time.getTime() - NOW) / MINUTE)
 
-const row = (minutes: number, values: ChartHistory[number]['values']) => ({ time: NOW + minutes * MINUTE, values })
+const lastProps = (id: string) => {
+  const calls = (LineChartBase as unknown as jest.Mock).mock.calls.filter(([props]) => props.id === id)
+  return calls.at(-1)![0]
+}
+const chart = (id: string) => lastProps(id).data as ChartPoint[]
+// [whole minutes from NOW, value] for one line of a chart
+const line = (id: string, key: string) => chart(id).map((point) => [minutesFromNow(point.time), point[key]])
+
+// [kind, from, to] in whole minutes from NOW for each shaded period of a chart
+const shaded = (id: string) =>
+  lastProps(id).statusSpans.map(({ kind, x1, x2 }: StatusSpan) => [kind, minutesFromNow(x1), minutesFromNow(x2)])
+
+const row = (minutes: number, values: ChartHistory[number]['values'], status?: string) => ({
+  time: NOW + minutes * MINUTE,
+  values,
+  status,
+})
 // Answers when called, so the server's clock is right; serverAhead: how far it is from the browser's
 const ok =
   (history: ChartHistory, serverAhead = 0) =>
   async (): Promise<ChartHistoryResult> => ({ status: 'ok', history, now: Date.now() + serverAhead })
 
-const deviceData = (values: Record<string, number>, id = 'ups'): DeviceData => ({
+const deviceData = (values: Record<string, number | string>, id = 'ups'): DeviceData => ({
   device: {
     id,
     name: id.split('~').at(-1)!,
@@ -177,6 +188,40 @@ describe('chart history', () => {
       [-1, null],
       [0, 77],
     ])
+  })
+
+  it('shows the history of the load', async () => {
+    getHistory.mockImplementation(ok([row(-2, { 'ups.load': 40 }), row(-1, { 'ups.load': 41 })]))
+    await show(deviceData({ 'ups.load': 42 }))
+
+    expect(line('load-chart', 'load')).toEqual([
+      [-2, 40],
+      [-1, 41],
+      [0, 42],
+    ])
+  })
+
+  it('shades outages in the history on every chart, and one that is still going on up to the live points', async () => {
+    const values = { 'input.voltage': 0, 'battery.temperature': 20, 'ups.realpower': 1, 'ups.power': 1, 'ups.load': 1 }
+    getHistory.mockImplementation(
+      ok([
+        row(-6, values),
+        row(-5, values, 'OB DISCHRG'),
+        row(-4, values, 'OB DISCHRG LB'),
+        row(-3, values),
+        row(-2, values),
+        row(-1, values, 'OB DISCHRG'),
+      ])
+    )
+    await show(deviceData({ ...values, 'ups.status': 'OB DISCHRG' }))
+
+    for (const id of ['volts-chart', 'temperature-chart', 'watts-chart', 'volt-amps-chart', 'load-chart']) {
+      expect(shaded(id)).toEqual([
+        ['OB', -5, -4],
+        ['LB', -4, -3],
+        ['OB', -1, 0],
+      ])
+    }
   })
 
   it("puts the history on the browser's clock when the server's is different", async () => {

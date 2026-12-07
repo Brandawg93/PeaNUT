@@ -6,6 +6,7 @@ import LineChart from './line-chart-base'
 import type { LegendPayload } from 'recharts'
 import { useChartData } from './hooks/useChartData'
 import { BaseChartProps } from './types/chart-types'
+import { computeStatusSpans } from './utils/status-spans'
 
 const hasReading = (value?: number) => value !== undefined && !Number.isNaN(value)
 
@@ -25,14 +26,15 @@ export default function VoltsChart({
   outputVoltage,
   outputVoltageNominal,
   updated,
+  status,
 }: Props) {
   const lng = useContext<string>(LanguageContext)
   const { t } = useTranslation(lng)
   const [showInputVoltage, setShowInputVoltage] = useState<boolean>(true)
   const [showOutputVoltage, setShowOutputVoltage] = useState<boolean>(true)
 
-  const inputVoltageData = useChartData(id, updated, 'input.voltage', inputVoltage)
-  const outputVoltageData = useChartData(id, updated, 'output.voltage', outputVoltage)
+  const inputVoltageData = useChartData(id, updated, 'input.voltage', inputVoltage, status)
+  const outputVoltageData = useChartData(id, updated, 'output.voltage', outputVoltage, status)
 
   const referenceLineData = []
   if (inputVoltageNominal && outputVoltageNominal && inputVoltageNominal === outputVoltageNominal) {
@@ -59,6 +61,7 @@ export default function VoltsChart({
       id='volts-chart'
       onLegendClick={handleLegendClick}
       referenceLineData={referenceLineData}
+      statusSpans={computeStatusSpans(inputVoltageData)}
       config={{
         time: {
           label: 'Time',

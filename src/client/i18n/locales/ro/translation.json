@@ -28,6 +28,14 @@
     "ambientTemperature": "Temperatura ambientală",
     "batteryTemperature": "Temperatura bateriei"
   },
+  "loadChart": {
+    "load": "Sarcină",
+    "maxLoad": "Sarcină maximă"
+  },
+  "lineChart": {
+    "onBattery": "Pe baterie",
+    "lowBattery": "Baterie descărcată"
+  },
   "grid": {
     "key": "Cheie",
     "value": "Valoare",
@@ -199,6 +207,7 @@
   },
   "volt-amps-chart": "Putere aparentă",
   "temperature-chart": "Temperatură",
+  "load-chart": "Sarcină",
   "volts-chart": "Voltaj",
   "watts-chart": "Putere reală",
   "accordion-grid": "Date UPS",
