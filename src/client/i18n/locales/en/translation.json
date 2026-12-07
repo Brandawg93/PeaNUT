@@ -28,6 +28,14 @@
     "ambientTemperature": "Ambient Temperature",
     "batteryTemperature": "Battery Temperature"
   },
+  "loadChart": {
+    "load": "Load",
+    "maxLoad": "Maximum Load"
+  },
+  "lineChart": {
+    "onBattery": "On Battery",
+    "lowBattery": "Low Battery"
+  },
   "grid": {
     "key": "Key",
     "value": "Value",
@@ -202,6 +210,7 @@
   "watts-chart": "Real Power",
   "volt-amps-chart": "Apparent Power",
   "temperature-chart": "Temperature",
+  "load-chart": "Load",
   "accordion-grid": "UPS Data",
   "login": {
     "title": "Please log in to continue.",

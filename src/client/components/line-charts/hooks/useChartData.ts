@@ -1,12 +1,25 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTimeRange } from '@/client/context/time-range'
 
-type DataPoint = {
+export type DataPoint = {
   dataPoint: number
   time: Date
+  status?: string
 }
 
-export function useChartData(id: string, updated: Date, value?: number) {
+/**
+ * Keep only points within the last `timeRange` minutes (0 keeps everything).
+ */
+export function filterByTimeRange<T extends { time: Date }>(points: T[], timeRange: number, now = new Date()): T[] {
+  if (timeRange === 0) return points
+
+  const cutoffTime = new Date(now)
+  cutoffTime.setMinutes(cutoffTime.getMinutes() - timeRange)
+
+  return points.filter((point) => point.time >= cutoffTime)
+}
+
+export function useChartData(id: string, updated: Date, value?: number, status?: string) {
   const [data, setData] = useState<DataPoint[]>([])
   const prevDataRef = useRef(id)
   const isFirstRender = useRef(true)
@@ -24,7 +37,7 @@ export function useChartData(id: string, updated: Date, value?: number) {
       isFirstRender.current = false
       // Schedule state update to avoid synchronous setState in effect
       queueMicrotask(() => {
-        setData(value === undefined ? [] : [{ dataPoint: value, time: new Date() }])
+        setData(value === undefined ? [] : [{ dataPoint: value, time: new Date(), status }])
       })
       return
     }
@@ -33,20 +46,11 @@ export function useChartData(id: string, updated: Date, value?: number) {
     if (value !== undefined) {
       // Schedule state update to avoid synchronous setState in effect
       queueMicrotask(() => {
-        setData((prev) => [...prev, { dataPoint: value, time: new Date() }])
+        setData((prev) => [...prev, { dataPoint: value, time: new Date(), status }])
       })
     }
-  }, [id, value, updated])
+  }, [id, value, status, updated])
 
   // Filter data based on time range
-  const filteredData = data.filter((point) => {
-    if (timeRange === 0) return true // Show all data
-
-    const cutoffTime = new Date()
-    cutoffTime.setMinutes(cutoffTime.getMinutes() - timeRange)
-
-    return point.time >= cutoffTime
-  })
-
-  return filteredData
+  return filterByTimeRange(data, timeRange)
 }

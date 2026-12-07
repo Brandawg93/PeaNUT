@@ -66,11 +66,6 @@ jest.mock('recharts', () => ({
       data-dot={dot}
     />
   ),
-  LineChart: ({ children, accessibilityLayer }: any) => (
-    <div data-testid='line-chart' data-accessibility-layer={accessibilityLayer}>
-      {children}
-    </div>
-  ),
   XAxis: ({ dataKey, tickLine, axisLine, tickMargin }: any) => (
     <div
       data-testid='x-axis'
@@ -91,6 +86,25 @@ jest.mock('recharts', () => ({
       data-label={label}
       data-stroke-dasharray={strokeDasharray}
     />
+  ),
+  ReferenceArea: ({ x1, x2, fill, fillOpacity, label }: any) => (
+    <div
+      data-testid='reference-area'
+      data-x1={x1}
+      data-x2={x2}
+      data-fill={fill}
+      data-fill-opacity={fillOpacity}
+      data-label={label?.value}
+    />
+  ),
+  LineChart: ({ children, accessibilityLayer, data }: any) => (
+    <div
+      data-testid='line-chart'
+      data-accessibility-layer={accessibilityLayer}
+      data-times={JSON.stringify(data.map((d: any) => d.time))}
+    >
+      {children}
+    </div>
   ),
 }))
 
@@ -335,6 +349,60 @@ describe('LineChartBase', () => {
 
       const referenceLines = screen.queryAllByTestId('reference-line')
       expect(referenceLines).toHaveLength(0)
+    })
+  })
+
+  describe('Status Spans', () => {
+    const t0 = new Date('2023-01-01T10:00:00Z')
+    const t1 = new Date('2023-01-01T10:01:00Z')
+    const t2 = new Date('2023-01-01T10:02:00Z')
+    const dateData = [
+      { time: t0, voltage: 120 },
+      { time: t1, voltage: 110 },
+      { time: t2, voltage: 100 },
+    ]
+
+    it('renders a reference area per span with x values matching the data time values', () => {
+      renderWithLanguage(
+        <LineChartBase
+          {...defaultProps}
+          data={dateData}
+          statusSpans={[
+            { kind: 'OB', x1: t0, x2: t1 },
+            { kind: 'LB', x1: t1, x2: t2 },
+          ]}
+        />
+      )
+
+      const areas = screen.getAllByTestId('reference-area')
+      expect(areas).toHaveLength(2)
+
+      const times = JSON.parse(screen.getByTestId('line-chart').getAttribute('data-times') ?? '[]')
+      expect(times).toEqual([t0.getTime(), t1.getTime(), t2.getTime()])
+
+      expect(areas[0]).toHaveAttribute('data-x1', String(t0.getTime()))
+      expect(areas[0]).toHaveAttribute('data-x2', String(t1.getTime()))
+      expect(areas[0]).toHaveAttribute('data-label', 'lineChart.onBattery')
+      expect(areas[0]).toHaveAttribute('data-fill-opacity', '0.15')
+
+      expect(areas[1]).toHaveAttribute('data-x1', String(t1.getTime()))
+      expect(areas[1]).toHaveAttribute('data-x2', String(t2.getTime()))
+      expect(areas[1]).toHaveAttribute('data-label', 'lineChart.lowBattery')
+      expect(areas[1].getAttribute('data-fill')).not.toEqual(areas[0].getAttribute('data-fill'))
+    })
+
+    it('does not render reference areas when no spans are provided', () => {
+      renderWithLanguage(<LineChartBase {...defaultProps} data={dateData} />)
+
+      expect(screen.queryAllByTestId('reference-area')).toHaveLength(0)
+    })
+
+    it('does not render a line for the time key when times are dates', () => {
+      renderWithLanguage(<LineChartBase {...defaultProps} data={dateData} statusSpans={[]} />)
+
+      const lines = screen.getAllByTestId('line')
+      expect(lines).toHaveLength(1)
+      expect(lines[0]).toHaveAttribute('data-data-key', 'voltage')
     })
   })
 
