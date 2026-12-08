@@ -20,9 +20,17 @@ export NUT_HOST=localhost NUT_PORT=3493 USERNAME=admin PASSWORD="$PEANUT_TEST_NU
 
 test_dir=$(mktemp -d)
 export AUTH_FILE_PATH="$test_dir/auth.yaml" SETTINGS_FILE="$test_dir/settings.yml"
+compose() {
+  if [ "$auth_mode" = enabled ]; then
+    docker compose "$@"
+  else
+    docker compose --profile e2e "$@"
+  fi
+}
+
 cleanup() {
   status=$?
-  docker compose down || { [ "$status" -ne 0 ] || status=1; }
+  compose down || { [ "$status" -ne 0 ] || status=1; }
   rm -rf -- "$test_dir"
   exit "$status"
 }
@@ -30,7 +38,15 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-docker compose up --wait
+if [ "$auth_mode" != enabled ]; then
+  PEANUT_TEST_NTFY_PASSWORD=$(generate_secret)
+  export PEANUT_TEST_NTFY_PASSWORD
+  ntfy_password_hash=$(node -p "require('bcryptjs').hashSync(process.env.PEANUT_TEST_NTFY_PASSWORD, 10)")
+  export PEANUT_TEST_NTFY_USER="peanut-test:$ntfy_password_hash:admin"
+  export NTFY_SERVER_URL=http://127.0.0.1:2586/
+fi
+
+compose up --wait
 
 if [ "$auth_mode" != enabled ]; then
   export WEB_USERNAME=''

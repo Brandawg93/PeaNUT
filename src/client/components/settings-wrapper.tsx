@@ -16,6 +16,7 @@ import { LanguageContext } from '@/client/context/language'
 import { SiInfluxdb } from 'react-icons/si'
 import {
   HiOutlineServerStack,
+  HiOutlineBellAlert,
   HiOutlinePlus,
   HiOutlineInformationCircle,
   HiOutlineCodeBracket,
@@ -28,6 +29,7 @@ import { AiOutlineSave, AiOutlineDownload } from 'react-icons/ai'
 import Footer from '@/client/components/footer'
 import AddServer from '@/client/components/add-server'
 import AddInflux from './add-influx'
+import NotificationSettings, { type NotificationSettingsProps } from './notification-settings'
 import type { SettingsType, DashboardSectionConfig, TemperatureUnit } from '@/server/settings'
 import { server } from '@/common/types'
 import { DEFAULT_INFLUX_INTERVAL } from '@/common/constants'
@@ -57,6 +59,7 @@ type SettingsWrapperProps = Readonly<{
   deleteSettingsAction: (key: keyof SettingsType) => Promise<void>
   updateServersAction: (newServers: Array<server>) => Promise<void>
   testConnectionAction: (server: string, port: number, username?: string, password?: string) => Promise<string>
+  notificationActions: NotificationSettingsProps
   testInfluxConnectionAction: (server: string, token: string, org: string, bucket: string) => Promise<void>
 }>
 
@@ -70,6 +73,7 @@ export default function SettingsWrapper({
   updateServersAction,
   testConnectionAction,
   testInfluxConnectionAction,
+  notificationActions,
 }: SettingsWrapperProps) {
   const [config, setConfig] = useState<string>('')
   const [settingsLoaded, setSettingsLoaded] = useState<boolean>(false)
@@ -257,6 +261,7 @@ export default function SettingsWrapper({
     () => [
       { label: t('settings.manageServers'), Icon: HiOutlineServerStack, value: 'servers' },
       { label: t('settings.influxDb'), Icon: SiInfluxdb, value: 'influx' },
+      { label: t('notifications.title'), Icon: HiOutlineBellAlert, value: 'notifications' },
       { label: t('settings.configExport'), Icon: HiOutlineCodeBracket, value: 'config' },
       { label: t('settings.terminal'), Icon: LuTerminal, value: 'terminal' },
       { label: t('settings.general'), Icon: HiOutlineWrenchScrewdriver, value: 'general' },
@@ -448,6 +453,9 @@ export default function SettingsWrapper({
               ) : (
                 <InfluxSkeleton />
               )}
+            </TabsContent>
+            <TabsContent value='notifications' className='mt-0 h-full flex-1'>
+              <NotificationSettings {...notificationActions} />
             </TabsContent>
             <TabsContent value='config' className='mt-0 h-full flex-1'>
               {settingsLoaded ? (

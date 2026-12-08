@@ -24,7 +24,7 @@ import {
 import { YamlSettings, SettingsType } from '@/server/settings'
 import PromiseSocket from '@/server/promise-socket'
 import InfluxWriter from '@/server/influxdb'
-import { signIn } from '@/auth'
+import { auth, signIn } from '@/auth'
 import { TEST_USERNAME, TEST_PASSWORD, TEST_HOSTNAME, TEST_PORT } from '../../utils/test-constants'
 import { AuthError } from 'next-auth'
 
@@ -240,6 +240,7 @@ describe('actions', () => {
   })
 
   it('exports settings', async () => {
+    ;(auth as jest.Mock).mockResolvedValueOnce({ user: { name: 'admin' } })
     const result = await exportSettings()
     expect(result).toBe('exported yaml')
     expect(YamlSettings.prototype.export).toHaveBeenCalled()
@@ -247,6 +248,7 @@ describe('actions', () => {
 
   it('imports settings', async () => {
     const settingsYaml = 'imported yaml'
+    ;(auth as jest.Mock).mockResolvedValueOnce({ user: { name: 'admin' } })
     await importSettings(settingsYaml)
     expect(YamlSettings.prototype.import).toHaveBeenCalledWith(settingsYaml)
   })
