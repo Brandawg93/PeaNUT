@@ -95,7 +95,8 @@
       "kpis": "KPIs",
       "charts": "Charts",
       "variables": "Variables",
-      "outlets": "Outlets"
+      "outlets": "Outlets",
+      "clients": "Clients"
     },
     "remove": "Remove",
     "enable": "Enable",
@@ -251,5 +252,10 @@
     "sent": "Command sent to {{outlet}}",
     "failed": "Command failed for {{outlet}}: {{error}}",
     "refreshFailed": "Command sent to {{outlet}}. Could not refresh outlet status."
+  },
+  "clients": {
+    "title": "Clients ({{count}})",
+    "description": "Hosts logged in to this UPS on its NUT server, typically upsmon on the machines it powers.",
+    "local": "local"
   }
 }

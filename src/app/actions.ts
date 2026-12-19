@@ -90,6 +90,13 @@ async function getDeviceCapabilities(nut: Nut, device: string, isReachable: bool
   return { rwVars, commands }
 }
 
+// Clients change as hosts log in and out, so this is read live on every refresh (not cached). Servers that
+// reject LIST CLIENT (e.g. older upsd, ERR UNKNOWN-COMMAND) degrade to an empty list, like LIST RW and LIST CMD.
+async function getDeviceClients(nut: Nut, device: string, isReachable: boolean): Promise<Array<string>> {
+  if (!isReachable) return []
+  return getOptionalDeviceValue(nut, device, 'LIST CLIENT', () => nut.getClients(device), [])
+}
+
 function connect(): Array<Nut> {
   try {
     debug.info('Connecting to NUT servers')
@@ -331,7 +338,7 @@ export async function getDevice(
   const data = await nut.getData(parsed.name)
   const isReachable = data['ups.status']?.value !== upsStatus.DEVICE_UNREACHABLE
 
-  const [{ rwVars, commands }, description] = await Promise.all([
+  const [{ rwVars, commands }, description, clients] = await Promise.all([
     getDeviceCapabilities(nut, parsed.name, isReachable),
     isReachable
       ? getOptionalDeviceValue(
@@ -342,6 +349,7 @@ export async function getDevice(
           ''
         )
       : Promise.resolve(''),
+    getDeviceClients(nut, parsed.name, isReachable),
   ])
   return {
     device: {
@@ -351,7 +359,7 @@ export async function getDevice(
       vars: data,
       rwVars,
       description: description === 'Description unavailable' ? '' : description,
-      clients: [],
+      clients,
       commands: nut.hasCredentials() ? commands : [],
     },
     commandTarget: { host: nut.getHost(), port: nut.getPort(), name: parsed.name },

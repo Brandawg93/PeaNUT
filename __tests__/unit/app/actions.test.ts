@@ -66,6 +66,7 @@ beforeAll(() => {
   jest.spyOn(Nut.prototype, 'getData').mockResolvedValue(vars)
   jest.spyOn(Nut.prototype, 'getRWVars').mockResolvedValue(['battery.charge'])
   jest.spyOn(Nut.prototype, 'getCommands').mockResolvedValue([])
+  jest.spyOn(Nut.prototype, 'getClients').mockResolvedValue([])
   jest.spyOn(Nut.prototype, 'getVarDescription').mockResolvedValue('test')
   jest.spyOn(Nut.prototype, 'setVar').mockResolvedValue()
   jest.spyOn(Nut.prototype, 'checkCredentials').mockResolvedValue()
@@ -451,6 +452,20 @@ describe('actions', () => {
       const deviceData = await getDevice('foo')
       expect(deviceData.device?.commands).toEqual([])
       expect(deviceData.device?.rwVars).toEqual(['battery.charge'])
+    })
+
+    it('getDevice returns the clients logged in to the UPS', async () => {
+      ;(Nut.prototype.getClients as jest.Mock).mockResolvedValueOnce(['192.168.1.2', '::1'])
+      const deviceData = await getDevice('foo')
+      expect(Nut.prototype.getClients).toHaveBeenCalledWith('foo')
+      expect(deviceData.device?.clients).toEqual(['192.168.1.2', '::1'])
+    })
+
+    it('getDevice degrades to [] clients when the clients lookup fails', async () => {
+      ;(Nut.prototype.getClients as jest.Mock).mockRejectedValueOnce(new Error('ERR UNKNOWN-COMMAND\n'))
+      const deviceData = await getDevice('foo')
+      expect(deviceData.device?.clients).toEqual([])
+      expect(deviceData.device?.description).toBe('bar')
     })
 
     it('getDevice degrades to empty description when the description lookup fails (#470)', async () => {

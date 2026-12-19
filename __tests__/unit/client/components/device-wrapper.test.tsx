@@ -8,12 +8,12 @@ import { renderWithProviders, waitForSettings } from '../../../utils/test-utils'
 jest.mock('lucide-react', () => jest.requireActual('lucide-react'))
 jest.mock('react-i18next', () => {
   const i18n = jest.requireActual<typeof import('i18next')>('i18next').createInstance()
-  const { outlets, cancel } = jest.requireActual('@/client/i18n/locales/en/translation.json')
+  const { outlets, clients, cancel } = jest.requireActual('@/client/i18n/locales/en/translation.json')
   void i18n.init({
     lng: 'en',
     initAsync: false,
     interpolation: { escapeValue: false },
-    resources: { en: { translation: { outlets, cancel } } },
+    resources: { en: { translation: { outlets, clients, cancel } } },
   })
 
   return {
@@ -212,6 +212,43 @@ describe('DeviceWrapper', () => {
     await renderComponent()
     await waitFor(() => {
       expect(screen.getByTestId('exclamation-icon')).toBeInTheDocument()
+    })
+  })
+
+  describe('clients', () => {
+    const clientsOnly = { DASHBOARD_SECTIONS: [{ key: 'CLIENTS', enabled: true }] }
+    const withClients = (clients: string[]) => ({ ...mockDeviceData, device: { ...mockDeviceData.device, clients } })
+
+    it('lists the logged-in clients sorted, without duplicates, and marks local ones', async () => {
+      mockGetDeviceAction.mockResolvedValue(withClients(['192.168.1.16', '::1', '192.168.1.2', '192.168.1.2']))
+      await renderComponent(clientsOnly)
+
+      expect(await screen.findByRole('heading', { name: 'Clients (3)' })).toBeInTheDocument()
+      const items = within(screen.getByTestId('clients-list')).getAllByRole('listitem')
+      expect(items.map((item) => item.textContent)).toEqual(['::1local', '192.168.1.2', '192.168.1.16'])
+    })
+
+    it('renders nothing when no client is reported', async () => {
+      mockGetDeviceAction.mockResolvedValue(withClients([]))
+      await renderComponent({
+        DASHBOARD_SECTIONS: [{ key: 'VARIABLES', enabled: true }, ...clientsOnly.DASHBOARD_SECTIONS],
+      })
+
+      expect(await screen.findAllByText('Test Manufacturer', { exact: false })).not.toHaveLength(0)
+      expect(screen.queryByTestId('clients-list')).not.toBeInTheDocument()
+    })
+
+    it('is hidden when the Clients section is turned off', async () => {
+      mockGetDeviceAction.mockResolvedValue(withClients(['192.168.1.2']))
+      await renderComponent({
+        DASHBOARD_SECTIONS: [
+          { key: 'VARIABLES', enabled: true },
+          { key: 'CLIENTS', enabled: false },
+        ],
+      })
+
+      expect(await screen.findAllByText('Test Manufacturer', { exact: false })).not.toHaveLength(0)
+      expect(screen.queryByTestId('clients-list')).not.toBeInTheDocument()
     })
   })
 

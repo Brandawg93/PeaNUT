@@ -47,6 +47,7 @@ export const useDashboardSections = () => {
       { key: 'CHARTS', enabled: true },
       { key: 'VARIABLES', enabled: true },
       { key: 'OUTLETS', enabled: true },
+      { key: 'CLIENTS', enabled: true },
     ]
   )
 }

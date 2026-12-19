@@ -37,6 +37,7 @@ import { useSettings } from '@/client/context/settings'
 import { DashboardSectionConfig } from '@/server/settings'
 import { useNavigation } from '@/hooks/useNavigation'
 import Outlets from '@/client/components/outlets'
+import Clients from '@/client/components/clients'
 
 const getStatus = (status: string | number | undefined) => {
   if (!status || typeof status !== 'string') {
@@ -112,6 +113,7 @@ export default function DeviceWrapper({
       { key: 'CHARTS', enabled: true },
       { key: 'VARIABLES', enabled: true },
       { key: 'OUTLETS', enabled: true },
+      { key: 'CLIENTS', enabled: true },
     ]
     const configured = settings.DASHBOARD_SECTIONS
     return configured?.length ? configured : defaultSections
@@ -254,6 +256,8 @@ export default function DeviceWrapper({
               }}
             />
           )
+        case 'CLIENTS':
+          return <Clients clients={ups.clients} />
         default:
           return null
       }

@@ -96,6 +96,7 @@ export default function SettingsWrapper({
     { key: 'CHARTS', enabled: true },
     { key: 'VARIABLES', enabled: true },
     { key: 'OUTLETS', enabled: true },
+    { key: 'CLIENTS', enabled: true },
   ])
   const [connected, setConnected] = useState(false)
   const lng = useContext<string>(LanguageContext)
