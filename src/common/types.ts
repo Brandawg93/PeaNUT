@@ -26,6 +26,7 @@ export type NutDevice = {
 export type DEVICE = NutDevice & {
   id: string // URL-safe identifier "host_port_name" for unique identification
   server: string // "host:port" for display/disambiguation
+  clientNames?: Record<string, string> // host names of clients from reverse DNS, by address (device page only)
 }
 
 export type DevicesData = {

@@ -8,6 +8,8 @@ import { useTranslation } from 'react-i18next'
 
 type ClientsProps = Readonly<{
   clients: string[]
+  // Host names from reverse DNS, by address. Addresses without one show just the address.
+  names?: Record<string, string>
 }>
 
 // Addresses of the host upsd itself runs on: a upsmon on the NUT server, not a remote machine.
@@ -15,10 +17,11 @@ const isLoopback = (address: string) => address === '::1' || address.startsWith(
 
 const collator = new Intl.Collator(undefined, { numeric: true })
 
-export default function Clients({ clients }: ClientsProps) {
+export default function Clients({ clients, names = {} }: ClientsProps) {
   const language = useContext(LanguageContext)
   const { t } = useTranslation(language)
 
+  // Sorted by address, not name, so entries don't move when names arrive on a later refresh.
   const sorted = useMemo(() => [...new Set(clients)].sort((a, b) => collator.compare(a, b)), [clients])
 
   // An empty list can also mean the NUT server doesn't support LIST CLIENT, so show nothing
@@ -35,7 +38,14 @@ export default function Clients({ clients }: ClientsProps) {
         {sorted.map((address) => (
           <li key={address} className='flex min-w-0 items-center gap-3 rounded-md border p-3'>
             <MonitorIcon className='text-muted-foreground size-4 shrink-0' aria-hidden='true' />
-            <span className='font-mono break-all'>{address}</span>
+            {names[address] ? (
+              <div className='flex min-w-0 flex-col'>
+                <span className='font-medium break-all'>{names[address]}</span>
+                <span className='text-muted-foreground font-mono text-sm break-all'>{address}</span>
+              </div>
+            ) : (
+              <span className='font-mono break-all'>{address}</span>
+            )}
             {isLoopback(address) && <span className='text-muted-foreground text-sm'>{t('clients.local')}</span>}
           </li>
         ))}

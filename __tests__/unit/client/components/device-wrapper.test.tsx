@@ -228,6 +228,20 @@ describe('DeviceWrapper', () => {
       expect(items.map((item) => item.textContent)).toEqual(['::1local', '192.168.1.2', '192.168.1.16'])
     })
 
+    it('shows the host name above the address when reverse DNS has one', async () => {
+      const data = withClients(['192.168.1.16', '192.168.1.2'])
+      mockGetDeviceAction.mockResolvedValue({
+        ...data,
+        device: { ...data.device, clientNames: { '192.168.1.2': 'dns.example.lan' } },
+      })
+      await renderComponent(clientsOnly)
+
+      const items = within(await screen.findByTestId('clients-list')).getAllByRole('listitem')
+      // Still sorted by address; only the named one gets a second line.
+      expect(items.map((item) => item.textContent)).toEqual(['dns.example.lan192.168.1.2', '192.168.1.16'])
+      expect(within(items[0]).getByText('dns.example.lan')).toHaveClass('font-medium')
+    })
+
     it('renders nothing when no client is reported', async () => {
       mockGetDeviceAction.mockResolvedValue(withClients([]))
       await renderComponent({

@@ -257,7 +257,7 @@ export default function DeviceWrapper({
             />
           )
         case 'CLIENTS':
-          return <Clients clients={ups.clients} />
+          return <Clients clients={ups.clients} names={ups.clientNames} />
         default:
           return null
       }

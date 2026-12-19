@@ -20,6 +20,7 @@ import { signIn, signOut } from '@/auth'
 import { DEFAULT_INFLUX_INTERVAL, MAX_HISTORY_MINUTES, TIME_RANGES, upsStatus } from '@/common/constants'
 import { createDebugLogger } from '@/server/debug'
 import { parseDeviceId } from '@/lib/utils'
+import { getClientNames } from '@/server/client-names'
 import {
   getCachedCommands,
   getCachedRWVars,
@@ -360,6 +361,7 @@ export async function getDevice(
       rwVars,
       description: description === 'Description unavailable' ? '' : description,
       clients,
+      clientNames: await getClientNames(clients),
       commands: nut.hasCredentials() ? commands : [],
     },
     commandTarget: { host: nut.getHost(), port: nut.getPort(), name: parsed.name },

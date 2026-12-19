@@ -16,6 +16,7 @@ jest.mock('@/server/settings', () => ({
   })),
 }))
 jest.mock('@/auth', () => ({ signIn: jest.fn(), signOut: jest.fn() }))
+jest.mock('@/server/client-names', () => ({ getClientNames: async () => ({}) }))
 jest.mock('@/server/influxdb', () => ({ __esModule: true, default: jest.fn() }))
 jest.mock('chokidar', () => ({ watch: () => ({ on: jest.fn() }) }))
 
