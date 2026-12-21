@@ -170,20 +170,19 @@ from(bucket: ${this.bucket})
 }
 
 function toChartHistory(rows: Array<HistoryRow>): ChartHistory {
-  const history: ChartHistory = {}
+  const byTime = new Map<number, ChartHistory[number]>()
   for (const { _time, _field, _value } of rows) {
-    const points = (history[_field] ??= [])
-    points.push({ time: Date.parse(_time), value: _value })
+    const time = Date.parse(_time)
+    let row = byTime.get(time)
+    if (!row) byTime.set(time, (row = { time, values: {} }))
+    row.values[_field] = _value === null ? null : Math.round(_value * 100) / 100
   }
-  for (const field of CHART_FIELDS) {
-    const points = history[field]
-    if (!points) continue
-    points.sort((a, b) => a.time - b.time)
-    // Not gaps: the time before the first reading, and the last window, which is still filling up
-    if (points.at(-1)?.value === null) points.pop()
-    const first = points.findIndex((point) => point.value !== null)
-    if (first === -1) delete history[field]
-    else history[field] = points.slice(first)
-  }
-  return history
+  const history = [...byTime.values()].sort((a, b) => a.time - b.time)
+
+  // Not gaps: the time before the first reading, and the last period, which is still filling up
+  const hasReadings = ({ values }: ChartHistory[number]) => Object.values(values).some((value) => value !== null)
+  const last = history.at(-1)
+  if (last && !hasReadings(last)) history.pop()
+  const first = history.findIndex(hasReadings)
+  return first === -1 ? [] : history.slice(first)
 }

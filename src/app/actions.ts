@@ -380,7 +380,7 @@ export async function getChartHistory(
       rangeMinutes: rangeMinutes || MAX_HISTORY_MINUTES,
       writeIntervalSeconds: Number(settings.get('INFLUX_INTERVAL')) || DEFAULT_INFLUX_INTERVAL,
     })
-    return { status: 'ok', history }
+    return { status: 'ok', history, now: Date.now() }
   } catch (error) {
     debug.warn('Chart history unavailable', { error: error instanceof Error ? error.message : String(error) })
     return { status: 'unavailable' }

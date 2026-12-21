@@ -62,15 +62,14 @@ export type VarDescription = {
 
 export type ChartField = (typeof CHART_FIELDS)[number]
 
-// time in ms since the epoch; a null value marks a period without readings
-export type HistoryPoint = {
+// One row per averaged period, oldest first, the same periods for every field. time: start of the period, in
+// ms since the epoch. A missing or null value: no readings of that field in that period.
+export type ChartHistory = Array<{
   time: number
-  value: number | null
-}
-
-export type ChartHistory = Partial<Record<ChartField, Array<HistoryPoint>>>
+  values: Partial<Record<ChartField, number | null>>
+}>
 
 export type ChartHistoryResult =
   | { status: 'disabled' } // not turned on, or InfluxDB isn't fully configured
   | { status: 'unavailable' } // InfluxDB (or the lookup) failed or took too long
-  | { status: 'ok'; history: ChartHistory }
+  | { status: 'ok'; history: ChartHistory; now: number } // now: the server's clock, which history's times follow

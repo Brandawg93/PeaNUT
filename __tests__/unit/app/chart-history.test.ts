@@ -12,7 +12,7 @@ jest.mock('@/server/influxdb', () => ({ __esModule: true, default: jest.fn(), In
 jest.mock('chokidar', () => ({ watch: () => ({ on: jest.fn() }) }))
 
 const readHistory = jest.fn()
-const history = { 'input.voltage': [{ time: 1, value: 120 }] }
+const history = [{ time: 1, values: { 'input.voltage': 120 } }]
 
 beforeEach(() => {
   jest.restoreAllMocks()
@@ -53,7 +53,7 @@ describe('getChartHistory', () => {
   })
 
   it('reads the history of a device', async () => {
-    expect(await getChartHistory('ups', 60)).toEqual({ status: 'ok', history })
+    expect(await getChartHistory('ups', 60)).toEqual({ status: 'ok', history, now: expect.any(Number) })
     expect(InfluxReader).toHaveBeenCalledWith('http://influxdb:8086', 'token', 'org', 'bucket')
     expect(readHistory).toHaveBeenCalledWith({
       device: 'ups',

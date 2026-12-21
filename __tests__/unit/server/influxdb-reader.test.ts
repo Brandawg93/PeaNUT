@@ -99,47 +99,50 @@ describe('InfluxReader', () => {
     expect(query).toContain(String.raw`r.server == "a\\\" or true or \"\${1}"`)
   })
 
-  it('returns points per field, in time order, keeping gaps', async () => {
+  it('returns one row per period with every field, in time order, keeping gaps', async () => {
     answer([
       ['00:00:40', 122, 'input.voltage'],
-      ['00:00:00', 120, 'input.voltage'],
+      ['00:00:00', 120.33333, 'input.voltage'],
       ['00:00:20', '', 'input.voltage'],
-      ['00:00:00', 300.5, 'ups.realpower'],
+      ['00:00:00', '', 'ups.realpower'],
+      ['00:00:20', '', 'ups.realpower'],
+      ['00:00:40', 300.5, 'ups.realpower'],
     ])
 
-    expect(await read()).toEqual({
-      'input.voltage': [
-        { time: at('00:00:00'), value: 120 },
-        { time: at('00:00:20'), value: null },
-        { time: at('00:00:40'), value: 122 },
-      ],
-      'ups.realpower': [{ time: at('00:00:00'), value: 300.5 }],
-    })
+    expect(await read()).toEqual([
+      { time: at('00:00:00'), values: { 'input.voltage': 120.33, 'ups.realpower': null } },
+      { time: at('00:00:20'), values: { 'input.voltage': null, 'ups.realpower': null } },
+      { time: at('00:00:40'), values: { 'input.voltage': 122, 'ups.realpower': 300.5 } },
+    ])
   })
 
-  it('does not report the time before the first reading, or the unfinished last window, as gaps', async () => {
+  it('does not report the time before the first reading, or the unfinished last period, as gaps', async () => {
     answer([
       ['00:00:00', '', 'input.voltage'],
       ['00:00:20', '', 'input.voltage'],
       ['00:00:40', 0, 'input.voltage'],
       ['00:01:00', '', 'input.voltage'],
       ['00:01:20', '', 'input.voltage'],
-      ['00:00:00', '', 'ups.power'],
-      ['00:00:20', '', 'ups.power'],
     ])
 
-    // One empty window at the end is the unfinished one; the one before it is a real gap.
-    expect(await read()).toEqual({
-      'input.voltage': [
-        { time: at('00:00:40'), value: 0 },
-        { time: at('00:01:00'), value: null },
-      ],
-    })
+    // One empty period at the end is the unfinished one; the one before it is a real gap.
+    expect(await read()).toEqual([
+      { time: at('00:00:40'), values: { 'input.voltage': 0 } },
+      { time: at('00:01:00'), values: { 'input.voltage': null } },
+    ])
+  })
+
+  it('returns nothing when every period is empty', async () => {
+    answer([
+      ['00:00:00', '', 'input.voltage'],
+      ['00:00:20', '', 'input.voltage'],
+    ])
+    expect(await read()).toEqual([])
   })
 
   it('returns nothing when there is no data', async () => {
     respond = (response) => response.writeHead(200, { 'content-type': 'text/csv' }).end('\r\n')
-    expect(await read()).toEqual({})
+    expect(await read()).toEqual([])
   })
 
   it('rejects when InfluxDB refuses the query', async () => {

@@ -2,6 +2,7 @@
 
 import React, { useMemo } from 'react'
 import { VARS, DeviceData } from '@/common/types'
+import { ChartHistoryProvider, GetChartHistoryAction } from '@/client/context/chart-history'
 import VoltsChart from '@/client/components/line-charts/volts-chart'
 import WattsChart from '@/client/components/line-charts/watts-chart'
 import VoltAmpsChart from '@/client/components/line-charts/volt-amps-chart'
@@ -11,9 +12,10 @@ type Props = Readonly<{
   vars: VARS
   data: DeviceData
   name: string
+  getChartHistoryAction?: GetChartHistoryAction
 }>
 
-export default function ChartsContainer({ vars, data, name }: Props) {
+export default function ChartsContainer({ vars, data, name, getChartHistoryAction }: Props) {
   const voltageWrapper = useMemo(
     () =>
       vars['input.voltage'] ? (
@@ -88,11 +90,15 @@ export default function ChartsContainer({ vars, data, name }: Props) {
   )
 
   return (
-    <>
+    <ChartHistoryProvider
+      deviceId={data.device.id}
+      endpoint={data.commandTarget}
+      getChartHistoryAction={getChartHistoryAction}
+    >
       {voltageWrapper}
       {temperatureWrapper}
       {wattsWrapper}
       {voltAmpsWrapper}
-    </>
+    </ChartHistoryProvider>
   )
 }

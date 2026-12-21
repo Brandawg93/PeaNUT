@@ -12,6 +12,9 @@
   "lastUpdated": "Last Updated",
   "toggleTime": "Click to toggle 12/24 hour format",
   "docs": "API Docs",
+  "chartHistory": {
+    "unavailable": "History unavailable"
+  },
   "voltsChart": {
     "inputVoltage": "Input Voltage",
     "outputVoltage": "Output Voltage",
