@@ -73,6 +73,8 @@
     "influxDb": "InfluxDB",
     "influxNotice": "This will only work with Influxdb 2.x",
     "influxInterval": "Influx Interval (s)",
+    "influxReadHistory": "Show history in the charts",
+    "influxReadHistoryDescription": "Start the charts with the readings stored in InfluxDB. The token also needs read access to the bucket.",
     "addServer": "Add Server",
     "apply": "Apply",
     "saved": "Changes saved",

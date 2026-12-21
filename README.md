@@ -117,6 +117,10 @@ For detailed reverse proxy configuration instructions, see the [Reverse Proxy Se
 
 Configuration is primarily done via the UI, but manual configuration can be done via the `/config/settings.yml` file within the container. More information can be found on the [wiki](https://github.com/Brandawg93/PeaNUT/wiki/YAML-Configuration).
 
+### Chart history
+
+By default the charts start empty and collect readings while the page is open. If PeaNUT exports to InfluxDB 2.x, they can start with the readings stored there: turn on **Show history in the charts** in Settings > InfluxDB, or set `INFLUX_READ_HISTORY: true` in `settings.yml`. The token then also needs read access to the bucket.
+
 ## Authentication
 
 PeaNUT provides a single-user authentication system. Passwords are stored securely using bcrypt hashing.

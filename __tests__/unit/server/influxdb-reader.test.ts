@@ -153,6 +153,19 @@ describe('InfluxReader', () => {
     await expect(read()).rejects.toThrow('unauthorized access')
   })
 
+  it('tests that the bucket can be read, even when it is empty', async () => {
+    await new InfluxReader(url, 'my-token', 'my-org', 'my "bucket"').testRead()
+    expect(requests[0].query).toContain(String.raw`from(bucket: "my \"bucket\"")`)
+
+    respond = (response) =>
+      response
+        .writeHead(404, { 'content-type': 'application/json' })
+        .end('{"code":"not found","message":"could not find bucket"}')
+    await expect(new InfluxReader(url, 'write-only', 'my-org', 'my-bucket').testRead()).rejects.toThrow(
+      'could not find bucket'
+    )
+  })
+
   it('gives up on an answer that keeps trickling in', async () => {
     let timer: ReturnType<typeof setInterval> | undefined
     respond = (response) => {

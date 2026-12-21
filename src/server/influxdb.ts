@@ -155,6 +155,12 @@ from(bucket: ${this.bucket})
     return toChartHistory(await this.withTimeout(this.queryApi.collectRows<HistoryRow>(query)))
   }
 
+  /** Rejects when the bucket doesn't exist or the token can't read it. An empty bucket is fine. */
+  async testRead(): Promise<void> {
+    const query = flux`from(bucket: ${this.bucket}) |> range(start: -1m) |> limit(n: 1)`
+    await this.withTimeout(this.queryApi.collectRows(query))
+  }
+
   // The client's own timeout only covers an idle connection, not a slow answer
   private async withTimeout<T>(request: Promise<T>): Promise<T> {
     let timer: ReturnType<typeof setTimeout> | undefined

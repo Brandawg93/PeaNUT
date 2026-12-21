@@ -161,9 +161,18 @@ export async function logout() {
   await signOut()
 }
 
-export async function testInfluxConnection(host: string, token: string, org: string, bucket: string) {
+export async function testInfluxConnection(
+  host: string,
+  token: string,
+  org: string,
+  bucket: string,
+  checkRead = false
+) {
   const influxdata = new InfluxWriter(host, token, org, bucket)
-  return await influxdata.testConnection()
+  const result = await influxdata.testConnection()
+  // The ping above doesn't use the token
+  if (checkRead) await new InfluxReader(host, token, org, bucket).testRead()
+  return result
 }
 
 export async function getDevices(): Promise<DevicesData> {
