@@ -1,7 +1,7 @@
-import { InfluxDB, Point, HttpError } from '@influxdata/influxdb-client'
+import { InfluxDB, Point, HttpError, flux, fluxDuration, fluxExpression } from '@influxdata/influxdb-client'
 import { PingAPI } from '@influxdata/influxdb-client-apis'
-import { DEVICE } from '@/common/types'
-import { upsStatus } from '@/common/constants'
+import { ChartField, ChartHistory, DEVICE } from '@/common/types'
+import { CHART_FIELDS, upsStatus } from '@/common/constants'
 import { createDebugLogger } from '@/server/debug'
 
 export default class InfluxWriter {
@@ -99,4 +99,91 @@ export default class InfluxWriter {
       }
     }
   }
+}
+
+const HISTORY_TARGET_POINTS = 300
+const HISTORY_TIMEOUT_MS = 3000
+
+type HistoryRow = { _time: string; _field: ChartField; _value: number | null }
+
+type HistoryQuery = {
+  device: string // UPS name: the measurement InfluxWriter writes to
+  server: string // the device's `server`, as InfluxWriter tags it
+  rangeMinutes: number
+  writeIntervalSeconds: number
+}
+
+// CHART_FIELDS are constants, so they can go into the query as they are
+const chartFieldFilter = CHART_FIELDS.map((field) => `r._field == "${field}"`).join(' or ')
+
+/**
+ * Seconds averaged into one point: about HISTORY_TARGET_POINTS per series, but at least two write
+ * intervals. Readings arrive with some jitter, so shorter windows would now and then hold none and
+ * show as gaps that never happened.
+ */
+export function getHistoryWindowSeconds(rangeMinutes: number, writeIntervalSeconds: number): number {
+  return Math.max(Math.ceil((rangeMinutes * 60) / HISTORY_TARGET_POINTS), Math.ceil(writeIntervalSeconds * 2), 1)
+}
+
+/** Reads back what InfluxWriter wrote. InfluxDB 2.x only: InfluxDB 3 has no Flux. */
+export class InfluxReader {
+  private readonly queryApi: ReturnType<InfluxDB['getQueryApi']>
+  private readonly bucket: string
+  private readonly timeoutMs: number
+
+  constructor(url: string, token: string, org: string, bucket: string, timeoutMs = HISTORY_TIMEOUT_MS) {
+    this.queryApi = new InfluxDB({ url, token, timeout: timeoutMs }).getQueryApi(org)
+    this.bucket = bucket
+    this.timeoutMs = timeoutMs
+  }
+
+  async getChartHistory({ device, server, rangeMinutes, writeIntervalSeconds }: HistoryQuery): Promise<ChartHistory> {
+    const window = getHistoryWindowSeconds(rangeMinutes, writeIntervalSeconds)
+    // The flux template escapes the values. Grouping by field alone merges the series that a changed
+    // UPS description (a tag) would otherwise split. Numbers only: a variable the driver reports as
+    // text is stored as text and can't be averaged.
+    const query = flux`import "types"
+from(bucket: ${this.bucket})
+  |> range(start: ${fluxDuration(`-${rangeMinutes}m`)})
+  |> filter(fn: (r) => r._measurement == ${device} and r.server == ${server})
+  |> filter(fn: (r) => ${fluxExpression(chartFieldFilter)})
+  |> filter(fn: (r) => types.isType(v: r._value, type: "float"))
+  |> group(columns: ["_field"])
+  |> aggregateWindow(every: ${fluxDuration(`${window}s`)}, fn: mean, createEmpty: true, timeSrc: "_start")
+  |> keep(columns: ["_time", "_field", "_value"])`
+
+    return toChartHistory(await this.withTimeout(this.queryApi.collectRows<HistoryRow>(query)))
+  }
+
+  // The client's own timeout only covers an idle connection, not a slow answer
+  private async withTimeout<T>(request: Promise<T>): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`InfluxDB query took over ${this.timeoutMs} ms`)), this.timeoutMs)
+    })
+    try {
+      return await Promise.race([request, timeout])
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+}
+
+function toChartHistory(rows: Array<HistoryRow>): ChartHistory {
+  const history: ChartHistory = {}
+  for (const { _time, _field, _value } of rows) {
+    const points = (history[_field] ??= [])
+    points.push({ time: Date.parse(_time), value: _value })
+  }
+  for (const field of CHART_FIELDS) {
+    const points = history[field]
+    if (!points) continue
+    points.sort((a, b) => a.time - b.time)
+    // Not gaps: the time before the first reading, and the last window, which is still filling up
+    if (points.at(-1)?.value === null) points.pop()
+    const first = points.findIndex((point) => point.value !== null)
+    if (first === -1) delete history[field]
+    else history[field] = points.slice(first)
+  }
+  return history
 }

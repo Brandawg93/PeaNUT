@@ -21,6 +21,7 @@ const ISettings = {
   INFLUX_ORG: '',
   INFLUX_BUCKET: '',
   INFLUX_INTERVAL: DEFAULT_INFLUX_INTERVAL,
+  INFLUX_READ_HISTORY: false,
   DATE_FORMAT: 'MM/DD/YYYY',
   TIME_FORMAT: '12-hour',
   DASHBOARD_SECTIONS: [
@@ -89,7 +90,7 @@ export class YamlSettings {
           const parsed = Number(envValue)
           if (Number.isNaN(parsed)) throw new Error(`Invalid number for ${key}`)
           this.data[key] = parsed
-        } else if (key === 'DISABLE_VERSION_CHECK') {
+        } else if (key === 'DISABLE_VERSION_CHECK' || key === 'INFLUX_READ_HISTORY') {
           this.data[key] = envValue === 'true'
         } else if (key === 'TEMPERATURE_UNIT') {
           this.data[key] = envValue === 'fahrenheit' ? 'fahrenheit' : 'celsius'

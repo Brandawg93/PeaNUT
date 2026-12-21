@@ -1,0 +1,166 @@
+/**
+ * The InfluxDB client build that the server uses, not the browser one that jsdom selects:
+ * @jest-environment-options {"customExportConditions": ["node"]}
+ */
+import { createServer, IncomingMessage, Server, ServerResponse } from 'node:http'
+import { AddressInfo } from 'node:net'
+import { getHistoryWindowSeconds, InfluxReader } from '@/server/influxdb'
+
+// The real client against a local HTTP server: escaping, CSV parsing and timeouts are the real ones.
+let server: Server
+let url: string
+let requests: Array<{ url?: string; authorization?: string; query: string }>
+let respond: (response: ServerResponse) => void
+
+const HEADER = [
+  '#datatype,string,long,dateTime:RFC3339,double,string',
+  '#group,false,false,false,false,true',
+  '#default,_result,,,,',
+  ',result,table,_time,_value,_field',
+]
+
+const csv = (rows: Array<[time: string, value: number | '', field: string]>) =>
+  [...HEADER, ...rows.map(([time, value, field]) => `,,0,2026-01-01T${time}Z,${value},${field}`), ''].join('\r\n')
+
+const at = (time: string) => Date.parse(`2026-01-01T${time}Z`)
+
+const answer = (rows: Parameters<typeof csv>[0]) => {
+  respond = (response) => response.writeHead(200, { 'content-type': 'text/csv; charset=utf-8' }).end(csv(rows))
+}
+
+beforeAll(async () => {
+  server = createServer((request: IncomingMessage, response) => {
+    let body = ''
+    request.on('data', (chunk) => (body += chunk))
+    request.on('end', () => {
+      requests.push({
+        url: request.url,
+        authorization: request.headers.authorization,
+        query: JSON.parse(body).query,
+      })
+      respond(response)
+    })
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+})
+
+beforeEach(() => {
+  requests = []
+  answer([])
+})
+
+afterAll(async () => {
+  server.closeAllConnections()
+  await new Promise((resolve) => server.close(resolve))
+})
+
+const read = (options = {}, timeoutMs?: number) =>
+  new InfluxReader(url, 'my-token', 'my-org', 'my-bucket', timeoutMs).getChartHistory({
+    device: 'ups',
+    server: 'nut.example.lan:3493',
+    rangeMinutes: 60,
+    writeIntervalSeconds: 10,
+    ...options,
+  })
+
+describe('getHistoryWindowSeconds', () => {
+  it.each([
+    ['24 h: about 300 points', 1440, 10, 288],
+    ['1 h: two write intervals, longer than 1/300 of the range', 60, 10, 20],
+    ['1 min', 1, 10, 20],
+    ['a slow export', 60, 300, 600],
+    ['a fast export over a long range', 1440, 1, 288],
+  ])('%s', (_, rangeMinutes, writeInterval, expected) => {
+    expect(getHistoryWindowSeconds(rangeMinutes, writeInterval)).toBe(expected)
+  })
+})
+
+describe('InfluxReader', () => {
+  it('queries the chart fields of one device on one server', async () => {
+    await read({ rangeMinutes: 1440 })
+
+    expect(requests).toHaveLength(1)
+    expect(requests[0].url).toContain('/api/v2/query?org=my-org')
+    expect(requests[0].authorization).toBe('Token my-token')
+    const { query } = requests[0]
+    expect(query).toContain('from(bucket: "my-bucket")')
+    expect(query).toContain('range(start: duration(v: "-1440m"))')
+    expect(query).toContain('r._measurement == "ups" and r.server == "nut.example.lan:3493"')
+    expect(query).toContain('r._field == "input.voltage" or r._field == "output.voltage"')
+    expect(query).toContain('aggregateWindow(every: duration(v: "288s"), fn: mean, createEmpty: true')
+  })
+
+  it('escapes names, so they cannot change the query', async () => {
+    await read({ device: 'ups") |> drop(columns: ["x"]) //', server: String.raw`a\" or true or "${'${1}'}` })
+
+    const { query } = requests[0]
+    expect(query).toContain(String.raw`r._measurement == "ups\") |> drop(columns: [\"x\"]) //"`)
+    expect(query).toContain(String.raw`r.server == "a\\\" or true or \"\${1}"`)
+  })
+
+  it('returns points per field, in time order, keeping gaps', async () => {
+    answer([
+      ['00:00:40', 122, 'input.voltage'],
+      ['00:00:00', 120, 'input.voltage'],
+      ['00:00:20', '', 'input.voltage'],
+      ['00:00:00', 300.5, 'ups.realpower'],
+    ])
+
+    expect(await read()).toEqual({
+      'input.voltage': [
+        { time: at('00:00:00'), value: 120 },
+        { time: at('00:00:20'), value: null },
+        { time: at('00:00:40'), value: 122 },
+      ],
+      'ups.realpower': [{ time: at('00:00:00'), value: 300.5 }],
+    })
+  })
+
+  it('does not report the time before the first reading, or the unfinished last window, as gaps', async () => {
+    answer([
+      ['00:00:00', '', 'input.voltage'],
+      ['00:00:20', '', 'input.voltage'],
+      ['00:00:40', 0, 'input.voltage'],
+      ['00:01:00', '', 'input.voltage'],
+      ['00:01:20', '', 'input.voltage'],
+      ['00:00:00', '', 'ups.power'],
+      ['00:00:20', '', 'ups.power'],
+    ])
+
+    // One empty window at the end is the unfinished one; the one before it is a real gap.
+    expect(await read()).toEqual({
+      'input.voltage': [
+        { time: at('00:00:40'), value: 0 },
+        { time: at('00:01:00'), value: null },
+      ],
+    })
+  })
+
+  it('returns nothing when there is no data', async () => {
+    respond = (response) => response.writeHead(200, { 'content-type': 'text/csv' }).end('\r\n')
+    expect(await read()).toEqual({})
+  })
+
+  it('rejects when InfluxDB refuses the query', async () => {
+    respond = (response) =>
+      response
+        .writeHead(401, { 'content-type': 'application/json' })
+        .end('{"code":"unauthorized","message":"unauthorized access"}')
+    await expect(read()).rejects.toThrow('unauthorized access')
+  })
+
+  it('gives up on an answer that keeps trickling in', async () => {
+    let timer: ReturnType<typeof setInterval> | undefined
+    respond = (response) => {
+      response.writeHead(200, { 'content-type': 'text/csv' })
+      timer = setInterval(() => response.write('#'), 20)
+    }
+    try {
+      await expect(read({}, 200)).rejects.toThrow('InfluxDB query took over 200 ms')
+    } finally {
+      clearInterval(timer)
+      server.closeAllConnections()
+    }
+  })
+})

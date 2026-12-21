@@ -1,3 +1,5 @@
+import type { CHART_FIELDS } from '@/common/constants'
+
 export type VAR = {
   value: string | number
   description?: string
@@ -57,3 +59,18 @@ export type VarDescription = {
   data: { [x: string]: string } | undefined
   error: string | undefined
 }
+
+export type ChartField = (typeof CHART_FIELDS)[number]
+
+// time in ms since the epoch; a null value marks a period without readings
+export type HistoryPoint = {
+  time: number
+  value: number | null
+}
+
+export type ChartHistory = Partial<Record<ChartField, Array<HistoryPoint>>>
+
+export type ChartHistoryResult =
+  | { status: 'disabled' } // not turned on, or InfluxDB isn't fully configured
+  | { status: 'unavailable' } // InfluxDB (or the lookup) failed or took too long
+  | { status: 'ok'; history: ChartHistory }

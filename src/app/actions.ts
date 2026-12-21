@@ -1,6 +1,6 @@
 'use server'
 
-import InfluxWriter from '@/server/influxdb'
+import InfluxWriter, { InfluxReader } from '@/server/influxdb'
 import { Nut } from '@/server/nut'
 import { YamlSettings, SettingsType } from '@/server/settings'
 import {
@@ -12,11 +12,12 @@ import {
   VarDescription,
   NutDevice,
   VARS,
+  ChartHistoryResult,
 } from '@/common/types'
 import { watch } from 'chokidar'
 import { AuthError } from 'next-auth'
 import { signIn, signOut } from '@/auth'
-import { upsStatus } from '@/common/constants'
+import { DEFAULT_INFLUX_INTERVAL, MAX_HISTORY_MINUTES, TIME_RANGES, upsStatus } from '@/common/constants'
 import { createDebugLogger } from '@/server/debug'
 import { parseDeviceId } from '@/lib/utils'
 import {
@@ -346,6 +347,43 @@ export async function getDevice(
     },
     commandTarget: { host: nut.getHost(), port: nut.getPort(), name: parsed.name },
     updated: new Date(),
+  }
+}
+
+// History for the device page's charts, from the InfluxDB that PeaNUT exports to. Never throws: the
+// charts work without it. Without INFLUX_READ_HISTORY it does nothing.
+export async function getChartHistory(
+  deviceId: string,
+  rangeMinutes: number,
+  endpoint?: Pick<DeviceCommandTarget, 'host' | 'port'>
+): Promise<ChartHistoryResult> {
+  try {
+    const settings = getCachedSettings()
+    const url = settings.get('INFLUX_HOST')
+    const token = settings.get('INFLUX_TOKEN')
+    const org = settings.get('INFLUX_ORG')
+    const bucket = settings.get('INFLUX_BUCKET')
+    if (settings.get('INFLUX_READ_HISTORY') !== true || !url || !token || !org || !bucket) {
+      return { status: 'disabled' }
+    }
+    if (!TIME_RANGES.some(({ value }) => value === rangeMinutes)) throw new Error('Invalid time range')
+
+    // Only devices that exist on a configured server
+    const nuts = connect()
+    const parsed = parseDeviceId(deviceId)
+    const nut = endpoint ? findNutAtEndpoint(nuts, endpoint) : await findNut(nuts, parsed)
+    if (!nut || (endpoint && !(await nut.deviceExists(parsed.name)))) throw new Error('Device not found')
+
+    const history = await new InfluxReader(url, token, org, bucket).getChartHistory({
+      device: parsed.name,
+      server: nut.getName() || `${nut.getHost()}:${nut.getPort()}`, // as getDevices names it for the export
+      rangeMinutes: rangeMinutes || MAX_HISTORY_MINUTES,
+      writeIntervalSeconds: Number(settings.get('INFLUX_INTERVAL')) || DEFAULT_INFLUX_INTERVAL,
+    })
+    return { status: 'ok', history }
+  } catch (error) {
+    debug.warn('Chart history unavailable', { error: error instanceof Error ? error.message : String(error) })
+    return { status: 'unavailable' }
   }
 }
 
