@@ -180,7 +180,10 @@ function toChartHistory(rows: Array<HistoryRow>): ChartHistory {
   for (const { _time, _field, _value } of rows) {
     const time = Date.parse(_time)
     let row = byTime.get(time)
-    if (!row) byTime.set(time, (row = { time, values: {} }))
+    if (!row) {
+      row = { time, values: {} }
+      byTime.set(time, row)
+    }
     row.values[_field] = _value === null ? null : Math.round(_value * 100) / 100
   }
   const history = [...byTime.values()].sort((a, b) => a.time - b.time)

@@ -456,7 +456,7 @@ export default function SettingsWrapper({
                         deleteSettingsAction('INFLUX_TOKEN')
                         deleteSettingsAction('INFLUX_ORG')
                         deleteSettingsAction('INFLUX_BUCKET')
-                        deleteSettingsAction('INFLUX_READ_HISTORY')
+                        void deleteSettingsAction('INFLUX_READ_HISTORY')
                         setSettingsAction('INFLUX_INTERVAL', DEFAULT_INFLUX_INTERVAL)
                       }}
                       testInfluxConnectionAction={(server, token, org, bucket) =>

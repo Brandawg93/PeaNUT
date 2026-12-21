@@ -69,9 +69,9 @@ export function ChartHistoryProvider({ deviceId, endpoint, getChartHistoryAction
   return (
     <ChartHistoryContext.Provider value={history}>
       {isError && (
-        <p className='text-muted-foreground mb-2 text-sm' role='status' data-testid='chart-history-unavailable'>
+        <output className='text-muted-foreground mb-2 block text-sm' data-testid='chart-history-unavailable'>
           {t('chartHistory.unavailable')}
-        </p>
+        </output>
       )}
       {children}
     </ChartHistoryContext.Provider>
