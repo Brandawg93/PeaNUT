@@ -279,4 +279,13 @@ describe('chart history', () => {
     await refresh(deviceData({ 'ups.realpower': 50 }, 'other'))
     await waitFor(() => expect(line(...WATTS)).toEqual([[0, 50]]))
   })
+
+  it('never mixes live points between two servers with a device of the same name', async () => {
+    getHistory.mockImplementationOnce(ok([row(-1, { 'ups.realpower': 290 })]))
+    const { refresh } = await show(deviceData({ 'ups.realpower': 300 }, 'server1~ups'))
+
+    getHistory.mockReturnValue(new Promise(() => {}))
+    await refresh(deviceData({ 'ups.realpower': 50 }, 'server2~ups'))
+    await waitFor(() => expect(line(...WATTS)).toEqual([[0, 50]]))
+  })
 })
