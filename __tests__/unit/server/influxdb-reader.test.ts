@@ -166,14 +166,18 @@ describe('InfluxReader', () => {
     )
   })
 
-  it('gives up on an answer that keeps trickling in', async () => {
+  it('gives up on an answer that keeps trickling in, and cancels the request', async () => {
     let timer: ReturnType<typeof setInterval> | undefined
+    let cancelled!: Promise<void>
     respond = (response) => {
+      cancelled = new Promise((resolve) => response.on('close', () => resolve()))
       response.writeHead(200, { 'content-type': 'text/csv' })
       timer = setInterval(() => response.write('#'), 20)
     }
     try {
       await expect(read({}, 200)).rejects.toThrow('InfluxDB query took over 200 ms')
+      // The client closes the connection, rather than leaving the request running
+      await cancelled
     } finally {
       clearInterval(timer)
       server.closeAllConnections()

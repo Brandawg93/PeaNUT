@@ -1,4 +1,12 @@
-import { InfluxDB, Point, HttpError, flux, fluxDuration, fluxExpression } from '@influxdata/influxdb-client'
+import {
+  InfluxDB,
+  Point,
+  HttpError,
+  flux,
+  fluxDuration,
+  fluxExpression,
+  type ParameterizedQuery,
+} from '@influxdata/influxdb-client'
 import { PingAPI } from '@influxdata/influxdb-client-apis'
 import { ChartField, ChartHistory, DEVICE } from '@/common/types'
 import { CHART_FIELDS, upsStatus } from '@/common/constants'
@@ -127,15 +135,13 @@ export function getHistoryWindowSeconds(rangeMinutes: number, writeIntervalSecon
 
 /** Reads back what InfluxWriter wrote. InfluxDB 2.x only: InfluxDB 3 has no Flux. */
 export class InfluxReader {
-  private readonly queryApi: ReturnType<InfluxDB['getQueryApi']>
-  private readonly bucket: string
-  private readonly timeoutMs: number
-
-  constructor(url: string, token: string, org: string, bucket: string, timeoutMs = HISTORY_TIMEOUT_MS) {
-    this.queryApi = new InfluxDB({ url, token, timeout: timeoutMs }).getQueryApi(org)
-    this.bucket = bucket
-    this.timeoutMs = timeoutMs
-  }
+  constructor(
+    private readonly url: string,
+    private readonly token: string,
+    private readonly org: string,
+    private readonly bucket: string,
+    private readonly timeoutMs = HISTORY_TIMEOUT_MS
+  ) {}
 
   async getChartHistory({ device, server, rangeMinutes, writeIntervalSeconds }: HistoryQuery): Promise<ChartHistory> {
     const window = getHistoryWindowSeconds(rangeMinutes, writeIntervalSeconds)
@@ -152,26 +158,45 @@ from(bucket: ${this.bucket})
   |> aggregateWindow(every: ${fluxDuration(`${window}s`)}, fn: mean, createEmpty: true, timeSrc: "_start")
   |> keep(columns: ["_time", "_field", "_value"])`
 
-    return toChartHistory(await this.withTimeout(this.queryApi.collectRows<HistoryRow>(query)))
+    return toChartHistory(await this.collect<HistoryRow>(query))
   }
 
   /** Rejects when the bucket doesn't exist or the token can't read it. An empty bucket is fine. */
   async testRead(): Promise<void> {
     const query = flux`from(bucket: ${this.bucket}) |> range(start: -1m) |> limit(n: 1)`
-    await this.withTimeout(this.queryApi.collectRows(query))
+    await this.collect(query)
   }
 
-  // The client's own timeout only covers an idle connection, not a slow answer
-  private async withTimeout<T>(request: Promise<T>): Promise<T> {
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error(`InfluxDB query took over ${this.timeoutMs} ms`)), this.timeoutMs)
+  // The client's own timeout only covers an idle connection, not a slow answer. On timeout the request is
+  // aborted, so it doesn't keep a connection busy in the background. The query API takes no abort signal,
+  // but the client passes its transport options to every request, so each query gets its own client.
+  private collect<T>(query: ParameterizedQuery): Promise<Array<T>> {
+    const controller = new AbortController()
+    const { url, token, org, timeoutMs } = this
+    const queryApi = new InfluxDB({
+      url,
+      token,
+      timeout: timeoutMs,
+      transportOptions: { signal: controller.signal },
+    }).getQueryApi(org)
+    return new Promise((resolve, reject) => {
+      const rows: Array<T> = []
+      const timer = setTimeout(() => {
+        reject(new Error(`InfluxDB query took over ${timeoutMs} ms`))
+        controller.abort()
+      }, timeoutMs)
+      queryApi.queryRows(query, {
+        next: (values, tableMeta) => void rows.push(tableMeta.toObject(values) as T),
+        error: (error) => {
+          clearTimeout(timer)
+          reject(error)
+        },
+        complete: () => {
+          clearTimeout(timer)
+          resolve(rows)
+        },
+      })
     })
-    try {
-      return await Promise.race([request, timeout])
-    } finally {
-      clearTimeout(timer)
-    }
   }
 }
 

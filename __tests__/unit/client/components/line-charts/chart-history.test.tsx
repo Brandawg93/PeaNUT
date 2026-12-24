@@ -101,6 +101,28 @@ describe('chart history', () => {
     expect(screen.queryByTestId('chart-history-unavailable')).not.toBeInTheDocument()
   })
 
+  it('shows no history once the option is turned off, even if it was loaded before', async () => {
+    getHistory.mockImplementation(ok([row(-2, { 'ups.realpower': 280 }), row(-1, { 'ups.realpower': 290 })]))
+    const queryClient = new QueryClient()
+    const first = renderWithProviders(charts(deviceData({ 'ups.realpower': 300 })), {
+      queryClient,
+      settings: { INFLUX_READ_HISTORY: true },
+    })
+    await flush()
+    expect(line(...WATTS)).toEqual([
+      [-2, 280],
+      [-1, 290],
+      [0, 300],
+    ])
+    first.unmount()
+
+    // Same page cache, as after changing the setting and coming back to the UPS
+    renderWithProviders(charts(deviceData({ 'ups.realpower': 310 })), { queryClient, settings: {} })
+    await flush()
+    expect(getHistory).toHaveBeenCalledTimes(1)
+    expect(line(...WATTS)).toEqual([[0, 310]])
+  })
+
   it('shows the history, gaps included, before the live points', async () => {
     getHistory.mockImplementation(
       ok([row(-3, { 'ups.realpower': 280 }), row(-2, { 'ups.realpower': null }), row(-1, { 'ups.realpower': 290 })])

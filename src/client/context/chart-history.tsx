@@ -39,9 +39,11 @@ export function ChartHistoryProvider({ deviceId, endpoint, getChartHistoryAction
   const host = endpoint?.host
   const port = endpoint?.port
 
+  const enabled = !!getChartHistoryAction && settings.INFLUX_READ_HISTORY === true
+
   const { data, isError } = useQuery({
     queryKey: ['chartHistory', deviceId, host, port, timeRange],
-    enabled: !!getChartHistoryAction && settings.INFLUX_READ_HISTORY === true,
+    enabled,
     queryFn: async (): Promise<ChartHistory> => {
       const target = host !== undefined && port !== undefined ? { host, port } : undefined
       const result = await getChartHistoryAction!(deviceId, timeRange, target)
@@ -64,11 +66,12 @@ export function ChartHistoryProvider({ deviceId, endpoint, getChartHistoryAction
     },
   })
 
-  const history = useMemo(() => data ?? NO_HISTORY, [data])
+  // A disabled query keeps its last data: don't show it once the option is off
+  const history = useMemo(() => (enabled && data) || NO_HISTORY, [enabled, data])
 
   return (
     <ChartHistoryContext.Provider value={history}>
-      {isError && (
+      {enabled && isError && (
         <output className='text-muted-foreground mb-2 block text-sm' data-testid='chart-history-unavailable'>
           {t('chartHistory.unavailable')}
         </output>
