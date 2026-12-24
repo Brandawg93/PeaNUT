@@ -186,7 +186,7 @@ describe('TemperatureChart', () => {
       view.rerender(
         <TemperatureChart
           id='ups'
-          updated={new Date()}
+          updated={new Date(updated.getTime() + 60_000)}
           ambientTemperature={-1}
           batteryTemperature={25}
           upsTemperature={31}
@@ -194,7 +194,9 @@ describe('TemperatureChart', () => {
       )
     })
     await act(async () => {
-      view.rerender(<TemperatureChart id='ups' updated={new Date()} ambientTemperature={21} upsTemperature={32} />)
+      view.rerender(
+        <TemperatureChart id='ups' updated={new Date(updated.getTime() + 120_000)} ambientTemperature={21} upsTemperature={32} />
+      )
     })
 
     expect(chartProps().data).toMatchObject([
