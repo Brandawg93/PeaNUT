@@ -14,8 +14,8 @@ type Props = Readonly<
   }
 >
 
-const convertTemperature = (value: number, unit: 'celsius' | 'fahrenheit') =>
-  unit === 'fahrenheit' ? Math.round((value * (9 / 5) + 32) * 10) / 10 : value
+const convertTemperature = (value: number | null, unit: 'celsius' | 'fahrenheit') =>
+  value !== null && unit === 'fahrenheit' ? Math.round((value * (9 / 5) + 32) * 10) / 10 : value
 
 export default function TemperatureChart({ id, updated, ambientTemperature, batteryTemperature }: Props) {
   const lng = useContext<string>(LanguageContext)
@@ -24,8 +24,8 @@ export default function TemperatureChart({ id, updated, ambientTemperature, batt
   const [showAmbient, setShowAmbient] = useState<boolean>(true)
   const [showBattery, setShowBattery] = useState<boolean>(true)
 
-  const ambientTemperatureData = useChartData(id, updated, ambientTemperature)
-  const batteryTemperatureData = useChartData(id, updated, batteryTemperature)
+  const ambientTemperatureData = useChartData(id, updated, 'ambient.temperature', ambientTemperature)
+  const batteryTemperatureData = useChartData(id, updated, 'battery.temperature', batteryTemperature)
 
   const chartData = useMemo(() => {
     const maxLength = Math.max(ambientTemperatureData.length, batteryTemperatureData.length)

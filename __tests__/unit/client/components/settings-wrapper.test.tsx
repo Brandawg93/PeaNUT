@@ -2,6 +2,7 @@ import React from 'react'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import SettingsWrapper from '@/client/components/settings-wrapper'
 import { LanguageContext } from '@/client/context/language'
+import { SettingsContext } from '@/client/context/settings'
 import { TEST_USERNAME, TEST_PASSWORD, TEST_HOSTNAME } from '../../../utils/test-constants'
 // import { useRouter } from 'next/navigation'
 
@@ -21,28 +22,28 @@ const mockUpdateServersAction = jest.fn()
 const mockTestConnectionAction = jest.fn().mockResolvedValue('success')
 const mockTestInfluxConnectionAction = jest.fn()
 
-const renderComponent = () =>
-  render(
-    <LanguageContext.Provider value='en'>
-      <SettingsWrapper
-        checkSettingsAction={mockCheckSettingsAction}
-        getSettingsAction={mockGetSettingsAction}
-        setSettingsAction={mockSetSettingsAction}
-        exportSettingsAction={mockExportSettingsAction}
-        importSettingsAction={mockImportSettingsAction}
-        deleteSettingsAction={mockDeleteSettingsAction}
-        updateServersAction={mockUpdateServersAction}
-        testConnectionAction={mockTestConnectionAction}
-        testInfluxConnectionAction={mockTestInfluxConnectionAction}
-        notificationActions={{
-          loadNotifications: jest.fn(),
-          saveNotifications: jest.fn(),
-          testNotification: jest.fn(),
-        }}
-      />
-    </LanguageContext.Provider>
-  )
+const settingsWrapper = () => (
+  <LanguageContext.Provider value='en'>
+    <SettingsWrapper
+      checkSettingsAction={mockCheckSettingsAction}
+      getSettingsAction={mockGetSettingsAction}
+      setSettingsAction={mockSetSettingsAction}
+      exportSettingsAction={mockExportSettingsAction}
+      importSettingsAction={mockImportSettingsAction}
+      deleteSettingsAction={mockDeleteSettingsAction}
+      updateServersAction={mockUpdateServersAction}
+      testConnectionAction={mockTestConnectionAction}
+      testInfluxConnectionAction={mockTestInfluxConnectionAction}
+      notificationActions={{
+        loadNotifications: jest.fn(),
+        saveNotifications: jest.fn(),
+        testNotification: jest.fn(),
+      }}
+    />
+  </LanguageContext.Provider>
+)
 
+const renderComponent = () => render(settingsWrapper())
 describe('SettingsWrapper', () => {
   beforeEach(() => {
     jest.clearAllMocks()
@@ -131,6 +132,64 @@ describe('SettingsWrapper', () => {
       expect(mockUpdateServersAction).toHaveBeenCalledWith([
         { HOST: TEST_HOSTNAME, PORT: 8080, USERNAME: TEST_USERNAME, PASSWORD: TEST_PASSWORD, DISABLED: true },
       ])
+    })
+  })
+
+  describe('chart history switch', () => {
+    const refreshSettings = jest.fn()
+
+    const openInfluxTab = async (readHistory?: boolean) => {
+      const settings: Record<string, unknown> = {
+        INFLUX_HOST: 'http://influx',
+        INFLUX_TOKEN: 'token',
+        INFLUX_ORG: 'org',
+        INFLUX_BUCKET: 'bucket',
+        INFLUX_INTERVAL: 10,
+        INFLUX_READ_HISTORY: readHistory,
+      }
+      mockCheckSettingsAction.mockResolvedValue(true)
+      mockGetSettingsAction.mockReset().mockImplementation(async (key: string) => settings[key])
+      mockTestInfluxConnectionAction.mockResolvedValue(undefined)
+      render(
+        <SettingsContext.Provider value={{ settings: {}, refreshSettings }}>
+          {settingsWrapper()}
+        </SettingsContext.Provider>
+      )
+      await waitFor(() => expect(mockGetSettingsAction).toHaveBeenCalled())
+      fireEvent.mouseDown(screen.getByText('settings.influxDb'), { button: 0 })
+      return screen.findByTestId('influx-read-history')
+    }
+
+    it('is off by default, and testing the connection does not test reading', async () => {
+      expect(await openInfluxTab()).not.toBeChecked()
+      fireEvent.click(screen.getByText('connect.test'))
+      await waitFor(() =>
+        expect(mockTestInfluxConnectionAction).toHaveBeenCalledWith('http://influx', 'token', 'org', 'bucket', false)
+      )
+    })
+
+    it('tests reading when on, even before it is saved', async () => {
+      fireEvent.click(await openInfluxTab())
+      fireEvent.click(screen.getByText('connect.test'))
+      await waitFor(() =>
+        expect(mockTestInfluxConnectionAction).toHaveBeenCalledWith('http://influx', 'token', 'org', 'bucket', true)
+      )
+    })
+
+    it('is saved with the connection, and the pages already open pick it up', async () => {
+      fireEvent.click(await openInfluxTab())
+      fireEvent.click(screen.getByText('settings.apply'))
+      await waitFor(() => expect(refreshSettings).toHaveBeenCalled())
+      expect(mockSetSettingsAction).toHaveBeenCalledWith('INFLUX_READ_HISTORY', true)
+      expect(mockSetSettingsAction).toHaveBeenCalledWith('INFLUX_HOST', 'http://influx')
+    })
+
+    it('shows the saved value, and is turned off by Clear', async () => {
+      const readHistory = await openInfluxTab(true)
+      expect(readHistory).toBeChecked()
+      fireEvent.click(screen.getByText('connect.clear'))
+      expect(readHistory).not.toBeChecked()
+      expect(mockDeleteSettingsAction).toHaveBeenCalledWith('INFLUX_READ_HISTORY')
     })
   })
 })

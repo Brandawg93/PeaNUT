@@ -9,22 +9,13 @@ import {
 import { Button } from '@/client/components/ui/button'
 import { useTranslation } from 'react-i18next'
 
+import { TIME_RANGES } from '@/common/constants'
 import { LanguageContext } from '@/client/context/language'
 import { useTimeRange } from '@/client/context/time-range'
 
 type Props = Readonly<{
   disabled: boolean
 }>
-
-// Time ranges in minutes (0 = all data)
-const timeRanges = [
-  { value: 0, label: 'all' },
-  { value: 1, label: '1min' },
-  { value: 5, label: '5min' },
-  { value: 30, label: '30min' },
-  { value: 60, label: '1hour' },
-  { value: 1440, label: '24hours' },
-]
 
 export default function TimeTruncation(props: Props) {
   const { disabled } = props
@@ -65,7 +56,7 @@ export default function TimeTruncation(props: Props) {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent className='min-w-0'>
-          {timeRanges.map((range) => (
+          {TIME_RANGES.map((range) => (
             <DropdownMenuItem
               key={range.value}
               className={`cursor-pointer text-lg font-semibold ${isActive(range.value)}`}

@@ -146,6 +146,10 @@ NOTIFICATIONS:
 
 The `ntfy.url` value must match the deployment’s ntfy base URL. If the deployment URL changes, reconfigure the destination and its credentials in Settings. Set `lowRuntimeMinutes` to `null` to turn off the runtime alert. Omit `server` to monitor all enabled NUT servers, or use a `host:port` value to monitor one. For ntfy authentication, use `authMethod: password` with `username` and `credential`, or `authMethod: none` for a server without authentication. Configuration exports include saved credentials.
 
+### Chart history
+
+By default the charts start empty and collect readings while the page is open. If PeaNUT exports to InfluxDB 2.x, they can start with the readings stored there: turn on **Show history in the charts** in Settings > InfluxDB, or set `INFLUX_READ_HISTORY: true` in `settings.yml`. The token then also needs read access to the bucket.
+
 ## Authentication
 
 PeaNUT provides a single-user authentication system. Passwords are stored securely using bcrypt hashing.

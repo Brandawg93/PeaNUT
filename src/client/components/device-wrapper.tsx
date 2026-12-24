@@ -25,6 +25,7 @@ import Runtime from '@/client/components/runtime'
 import Footer from '@/client/components/footer'
 import Loader from '@/client/components/loader'
 import ChartsContainer from '@/client/components/line-charts/charts-container'
+import type { GetChartHistoryAction } from '@/client/context/chart-history'
 import Actions from '@/client/components/actions'
 import { LanguageContext } from '@/client/context/language'
 import { upsStatus, parseUpsStatus } from '@/common/constants'
@@ -73,9 +74,16 @@ type Props = Readonly<{
   getDeviceAction: (device: string, endpoint?: Pick<DeviceCommandTarget, 'host' | 'port'>) => Promise<DeviceData>
   runCommandAction: (device: string | DeviceCommandTarget, command: string) => Promise<{ error: string | undefined }>
   logoutAction: () => void
+  getChartHistoryAction?: GetChartHistoryAction
 }>
 
-export default function DeviceWrapper({ device, getDeviceAction, runCommandAction, logoutAction }: Props) {
+export default function DeviceWrapper({
+  device,
+  getDeviceAction,
+  runCommandAction,
+  logoutAction,
+  getChartHistoryAction,
+}: Props) {
   const [wattsOrPercent, setWattsOrPercent] = useState<boolean>(() => {
     const stored = getLocalStorageItem('wattsOrPercent')
     return stored === 'true'
@@ -220,7 +228,9 @@ export default function DeviceWrapper({ device, getDeviceAction, runCommandActio
             </div>
           )
         case 'CHARTS':
-          return <ChartsContainer vars={vars} data={data} name={ups.name} />
+          return (
+            <ChartsContainer vars={vars} data={data} name={ups.name} getChartHistoryAction={getChartHistoryAction} />
+          )
         case 'VARIABLES':
           return (
             <div>
@@ -248,7 +258,7 @@ export default function DeviceWrapper({ device, getDeviceAction, runCommandActio
           return null
       }
     },
-    [currentLoad, currentWh, data, vars, refetch, runCommandAction]
+    [currentLoad, currentWh, data, vars, refetch, runCommandAction, getChartHistoryAction]
   )
 
   if (isLoading) {

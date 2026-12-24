@@ -60,7 +60,13 @@ type SettingsWrapperProps = Readonly<{
   updateServersAction: (newServers: Array<server>) => Promise<void>
   testConnectionAction: (server: string, port: number, username?: string, password?: string) => Promise<string>
   notificationActions: NotificationSettingsProps
-  testInfluxConnectionAction: (server: string, token: string, org: string, bucket: string) => Promise<void>
+  testInfluxConnectionAction: (
+    server: string,
+    token: string,
+    org: string,
+    bucket: string,
+    checkRead: boolean
+  ) => Promise<void>
 }>
 
 export default function SettingsWrapper({
@@ -83,6 +89,7 @@ export default function SettingsWrapper({
   const [influxOrg, setInfluxOrg] = useState<string>('')
   const [influxBucket, setInfluxBucket] = useState<string>('')
   const [influxInterval, setInfluxInterval] = useState<number>(10)
+  const [influxReadHistory, setInfluxReadHistory] = useState<boolean>(false)
   const [dateFormat, setDateFormat] = useState<string>('MM/DD/YYYY')
   const [timeFormat, setTimeFormat] = useState<string>('12-hour')
   const [temperatureUnit, setTemperatureUnit] = useState<TemperatureUnit>('celsius')
@@ -113,6 +120,7 @@ export default function SettingsWrapper({
       temperatureUnitSetting,
       dashboardSections,
       disableVersionCheck,
+      readHistory,
     ] = await Promise.all([
       getSettingsAction('NUT_SERVERS') as Promise<Array<server>>,
       getSettingsAction('INFLUX_HOST') as Promise<string>,
@@ -125,6 +133,7 @@ export default function SettingsWrapper({
       getSettingsAction('TEMPERATURE_UNIT') as Promise<TemperatureUnit>,
       getSettingsAction('DASHBOARD_SECTIONS') as Promise<DashboardSectionConfig>,
       getSettingsAction('DISABLE_VERSION_CHECK') as Promise<boolean>,
+      getSettingsAction('INFLUX_READ_HISTORY') as Promise<boolean>,
     ])
     if (servers?.length) {
       setServerList([
@@ -162,6 +171,7 @@ export default function SettingsWrapper({
     if (disableVersionCheck !== undefined) {
       setDisableVersionCheck(disableVersionCheck)
     }
+    setInfluxReadHistory(readHistory === true)
     setSettingsLoaded(true)
   }, [getSettingsAction])
 
@@ -233,9 +243,21 @@ export default function SettingsWrapper({
       setSettingsAction('INFLUX_ORG', influxOrg),
       setSettingsAction('INFLUX_BUCKET', influxBucket),
       setSettingsAction('INFLUX_INTERVAL', influxInterval),
+      setSettingsAction('INFLUX_READ_HISTORY', influxReadHistory),
     ])
     toast.success(t('settings.saved'))
-  }, [setSettingsAction, influxServer, influxToken, influxOrg, influxBucket, influxInterval, t])
+    refreshSettings()
+  }, [
+    setSettingsAction,
+    influxServer,
+    influxToken,
+    influxOrg,
+    influxBucket,
+    influxInterval,
+    influxReadHistory,
+    t,
+    refreshSettings,
+  ])
 
   const handleSettingsImport = useCallback(async () => {
     await importSettingsAction(config)
@@ -434,14 +456,32 @@ export default function SettingsWrapper({
                         setInfluxOrg('')
                         setInfluxBucket('')
                         setInfluxInterval(DEFAULT_INFLUX_INTERVAL)
+                        setInfluxReadHistory(false)
                         deleteSettingsAction('INFLUX_HOST')
                         deleteSettingsAction('INFLUX_TOKEN')
                         deleteSettingsAction('INFLUX_ORG')
                         deleteSettingsAction('INFLUX_BUCKET')
+                        void deleteSettingsAction('INFLUX_READ_HISTORY')
                         setSettingsAction('INFLUX_INTERVAL', DEFAULT_INFLUX_INTERVAL)
                       }}
-                      testInfluxConnectionAction={testInfluxConnectionAction}
+                      testInfluxConnectionAction={(server, token, org, bucket) =>
+                        testInfluxConnectionAction(server, token, org, bucket, influxReadHistory)
+                      }
                     />
+                    <div className='mb-4 flex items-center gap-3'>
+                      <Switch
+                        checked={influxReadHistory}
+                        onCheckedChange={setInfluxReadHistory}
+                        aria-label={t('settings.influxReadHistory')}
+                        data-testid='influx-read-history'
+                      />
+                      <div>
+                        <div>{t('settings.influxReadHistory')}</div>
+                        <div className='text-muted-foreground text-sm'>
+                          {t('settings.influxReadHistoryDescription')}
+                        </div>
+                      </div>
+                    </div>
                   </div>
                   <div className='flex flex-row justify-between'>
                     <div />
