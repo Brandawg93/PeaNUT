@@ -175,6 +175,7 @@ describe('YamlSettings', () => {
         'DASHBOARD_SECTIONS',
         'DISABLE_VERSION_CHECK',
         'TEMPERATURE_UNIT',
+        'INFLUX_READ_HISTORY',
         'NUT_HOST',
         'NUT_PORT',
         'NUT_SERVERS',
@@ -200,6 +201,14 @@ describe('YamlSettings', () => {
         ])
         expect(settings.get('DISABLE_VERSION_CHECK')).toBe(true)
         expect(settings.get('TEMPERATURE_UNIT')).toBe('fahrenheit')
+      })
+
+      it('keeps INFLUX_READ_HISTORY off unless the env value is true', () => {
+        expect(new YamlSettings(filePath).get('INFLUX_READ_HISTORY')).toBe(false)
+        process.env.INFLUX_READ_HISTORY = 'false'
+        expect(new YamlSettings(filePath).get('INFLUX_READ_HISTORY')).toBe(false)
+        process.env.INFLUX_READ_HISTORY = 'true'
+        expect(new YamlSettings(filePath).get('INFLUX_READ_HISTORY')).toBe(true)
       })
 
       it('defaults TEMPERATURE_UNIT to celsius when env value is not fahrenheit', () => {

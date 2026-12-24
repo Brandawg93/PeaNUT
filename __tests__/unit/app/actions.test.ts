@@ -23,7 +23,7 @@ import {
 } from '@/app/actions'
 import { YamlSettings, SettingsType } from '@/server/settings'
 import PromiseSocket from '@/server/promise-socket'
-import InfluxWriter from '@/server/influxdb'
+import InfluxWriter, { InfluxReader } from '@/server/influxdb'
 import { signIn } from '@/auth'
 import { TEST_USERNAME, TEST_PASSWORD, TEST_HOSTNAME, TEST_PORT } from '../../utils/test-constants'
 import { AuthError } from 'next-auth'
@@ -225,6 +225,15 @@ describe('actions', () => {
     const result = await testInfluxConnection('http://localhost:8086', 'token123', 'myorg', 'mybucket')
     expect(result).toBe(void 0)
     expect(InfluxWriter.prototype.testConnection).toHaveBeenCalled()
+  })
+
+  it('tests reading from influx only when asked to', async () => {
+    const testRead = jest.spyOn(InfluxReader.prototype, 'testRead').mockRejectedValue(new Error('unauthorized'))
+    await testInfluxConnection('http://localhost:8086', 'token123', 'myorg', 'mybucket', false)
+    expect(testRead).not.toHaveBeenCalled()
+    await expect(testInfluxConnection('http://localhost:8086', 'token123', 'myorg', 'mybucket', true)).rejects.toThrow(
+      'unauthorized'
+    )
   })
 
   it('gets all commands for a device', async () => {
