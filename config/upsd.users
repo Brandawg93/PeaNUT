@@ -1,6 +1,0 @@
-[admin]
-        password = nut_test
-        actions = set
-        actions = fsd
-        instcmds = all
-        upsmon primary # use "master" for older NUT servers
