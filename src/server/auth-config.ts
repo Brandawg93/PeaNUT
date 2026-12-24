@@ -12,11 +12,10 @@ export function ensureAuthSecret() {
       const authSecret = Buffer.from(randomBytes).toString('base64')
       process.env.AUTH_SECRET = authSecret
       if (isAuthEnabled()) {
-        console.log(`Generated new AUTH_SECRET: ${authSecret}`)
+        console.log('Generated new AUTH_SECRET (set AUTH_SECRET to persist sessions across restarts)')
       }
       return authSecret
     }
-    console.log(`AUTH_SECRET already exists: ${process.env.AUTH_SECRET}`)
     return process.env.AUTH_SECRET
   }
   return process.env.AUTH_SECRET

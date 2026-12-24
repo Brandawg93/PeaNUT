@@ -1,13 +1,23 @@
 'use server'
 
-import InfluxWriter from '@/server/influxdb'
+import InfluxWriter, { InfluxReader } from '@/server/influxdb'
 import { Nut } from '@/server/nut'
 import { YamlSettings, SettingsType } from '@/server/settings'
-import { DEVICE, server, DeviceData, DevicesData, VarDescription, NutDevice, VARS } from '@/common/types'
+import {
+  DEVICE,
+  server,
+  DeviceCommandTarget,
+  DeviceData,
+  DevicesData,
+  VarDescription,
+  NutDevice,
+  VARS,
+  ChartHistoryResult,
+} from '@/common/types'
 import { watch } from 'chokidar'
 import { AuthError } from 'next-auth'
 import { signIn, signOut } from '@/auth'
-import { upsStatus } from '@/common/constants'
+import { DEFAULT_INFLUX_INTERVAL, MAX_HISTORY_MINUTES, TIME_RANGES, upsStatus } from '@/common/constants'
 import { createDebugLogger } from '@/server/debug'
 import { parseDeviceId } from '@/lib/utils'
 import {
@@ -151,9 +161,18 @@ export async function logout() {
   await signOut()
 }
 
-export async function testInfluxConnection(host: string, token: string, org: string, bucket: string) {
+export async function testInfluxConnection(
+  host: string,
+  token: string,
+  org: string,
+  bucket: string,
+  checkRead = false
+) {
   const influxdata = new InfluxWriter(host, token, org, bucket)
-  return await influxdata.testConnection()
+  const result = await influxdata.testConnection()
+  // The ping above doesn't use the token
+  if (checkRead) await new InfluxReader(host, token, org, bucket).testRead()
+  return result
 }
 
 export async function getDevices(): Promise<DevicesData> {
@@ -166,23 +185,26 @@ export async function getDevices(): Promise<DevicesData> {
   debug.info('Processing NUT servers', { serverCount: nuts.length })
 
   // 1. Fetch all devices from all servers first to determine name uniqueness
-  const serverDevices: Array<{ nut: Nut; devices: Array<NutDevice>; serverInfo: string }> = []
-  await Promise.all(
-    nuts.map(async (nut) => {
-      const serverInfo = `${nut.getHost()}:${nut.getPort()}`
-      try {
-        await nut.testConnection()
-        const devices = await nut.getDevices()
-        serverDevices.push({ nut, devices, serverInfo })
-      } catch (error) {
-        debug.error('Failed to process server', {
-          server: serverInfo,
-          error: error instanceof Error ? error.message : String(error),
-        })
-        failedServers.push(serverInfo)
-      }
-    })
-  )
+  type ServerDevices = { nut: Nut; devices: Array<NutDevice>; serverInfo: string }
+  const serverDevices = (
+    await Promise.all(
+      nuts.map(async (nut): Promise<ServerDevices | undefined> => {
+        const serverInfo = `${nut.getHost()}:${nut.getPort()}`
+        try {
+          await nut.testConnection()
+          const devices = await nut.getDevices()
+          return { nut, devices, serverInfo }
+        } catch (error) {
+          debug.error('Failed to process server', {
+            server: serverInfo,
+            error: error instanceof Error ? error.message : String(error),
+          })
+          failedServers.push(serverInfo)
+          return undefined
+        }
+      })
+    )
+  ).filter((server): server is ServerDevices => server !== undefined)
 
   // 2. Count device name occurrences
   const nameCounts = new Map<string, number>()
@@ -287,10 +309,18 @@ async function findNut(nuts: Nut[], parsedId: ReturnType<typeof parseDeviceId>):
   }
 }
 
-export async function getDevice(deviceId: string): Promise<DeviceData> {
+function findNutAtEndpoint(nuts: Nut[], endpoint: Pick<DeviceCommandTarget, 'host' | 'port'>) {
+  return nuts.find((nut) => nut.getHost() === endpoint.host && nut.getPort() === endpoint.port)
+}
+
+export async function getDevice(
+  deviceId: string,
+  endpoint?: Pick<DeviceCommandTarget, 'host' | 'port'>
+): Promise<DeviceData> {
   const nuts = connect()
   const parsed = parseDeviceId(deviceId)
-  const nut = await findNut(nuts, parsed)
+  const nut = endpoint ? findNutAtEndpoint(nuts, endpoint) : await findNut(nuts, parsed)
+  if (!nut) throw new Error('Server not found')
 
   const serverInfo = `${nut.getHost()}:${nut.getPort()}`
   const serverName = nut.getName() || serverInfo
@@ -324,7 +354,45 @@ export async function getDevice(deviceId: string): Promise<DeviceData> {
       clients: [],
       commands: nut.hasCredentials() ? commands : [],
     },
+    commandTarget: { host: nut.getHost(), port: nut.getPort(), name: parsed.name },
     updated: new Date(),
+  }
+}
+
+// History for the device page's charts, from the InfluxDB that PeaNUT exports to. Never throws: the
+// charts work without it. Without INFLUX_READ_HISTORY it does nothing.
+export async function getChartHistory(
+  deviceId: string,
+  rangeMinutes: number,
+  endpoint?: Pick<DeviceCommandTarget, 'host' | 'port'>
+): Promise<ChartHistoryResult> {
+  try {
+    const settings = getCachedSettings()
+    const url = settings.get('INFLUX_HOST')
+    const token = settings.get('INFLUX_TOKEN')
+    const org = settings.get('INFLUX_ORG')
+    const bucket = settings.get('INFLUX_BUCKET')
+    if (settings.get('INFLUX_READ_HISTORY') !== true || !url || !token || !org || !bucket) {
+      return { status: 'disabled' }
+    }
+    if (!TIME_RANGES.some(({ value }) => value === rangeMinutes)) throw new Error('Invalid time range')
+
+    // Only devices that exist on a configured server
+    const nuts = connect()
+    const parsed = parseDeviceId(deviceId)
+    const nut = endpoint ? findNutAtEndpoint(nuts, endpoint) : await findNut(nuts, parsed)
+    if (!nut || (endpoint && !(await nut.deviceExists(parsed.name)))) throw new Error('Device not found')
+
+    const history = await new InfluxReader(url, token, org, bucket).getChartHistory({
+      device: parsed.name,
+      server: nut.getName() || `${nut.getHost()}:${nut.getPort()}`, // as getDevices names it for the export
+      rangeMinutes: rangeMinutes || MAX_HISTORY_MINUTES,
+      writeIntervalSeconds: Number(settings.get('INFLUX_INTERVAL')) || DEFAULT_INFLUX_INTERVAL,
+    })
+    return { status: 'ok', history, now: Date.now() }
+  } catch (error) {
+    debug.warn('Chart history unavailable', { error: error instanceof Error ? error.message : String(error) })
+    return { status: 'unavailable' }
   }
 }
 
@@ -447,16 +515,19 @@ export async function getAllCommands(deviceId: string): Promise<string[]> {
   }
 }
 
-export async function runCommand(deviceId: string, command: string) {
+export async function runCommand(deviceId: string | DeviceCommandTarget, command: string) {
   try {
     const nuts = connect()
-    const parsed = parseDeviceId(deviceId)
+    const parsed = typeof deviceId === 'string' ? parseDeviceId(deviceId) : deviceId
 
-    if (parsed.host && parsed.port) {
-      // Composite ID: target specific server (by alias or host)
-      const nut = nuts.find(
-        (n) => (n.getName() === parsed.host || n.getHost() === parsed.host) && n.getPort() === parsed.port
-      )
+    if (typeof deviceId !== 'string' || (parsed.host && parsed.port)) {
+      // Structured targets use the exact endpoint. String IDs also accept server aliases.
+      const nut =
+        typeof deviceId === 'string'
+          ? nuts.find(
+              (n) => (n.getName() === parsed.host || n.getHost() === parsed.host) && n.getPort() === parsed.port
+            )
+          : findNutAtEndpoint(nuts, deviceId)
       if (!nut || !(await nut.deviceExists(parsed.name))) {
         throw new Error('Device not found')
       }

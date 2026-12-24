@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
+import { randomBytes } from 'node:crypto'
 import path from 'node:path'
 
 // Use process.env.PORT by default and fallback to port 3000
@@ -6,6 +7,7 @@ const PORT = process.env.PORT ?? 3000
 
 // Set webServer.url and use.baseURL with the location of the WebServer respecting the correct set port
 const baseURL = `http://localhost:${PORT}`
+const authEnabled = Boolean(process.env.WEB_USERNAME?.trim() && process.env.WEB_PASSWORD?.trim())
 
 // Reference: https://playwright.dev/docs/test-configuration
 export default defineConfig({
@@ -32,11 +34,11 @@ export default defineConfig({
     command: 'pnpm run dev:next',
     url: baseURL,
     env: {
-      AUTH_DISABLED: process.env.WEB_USERNAME?.trim() ? 'false' : 'true',
-      AUTH_SECRET: 'test-secret-at-least-thirty-two-characters-long',
+      AUTH_DISABLED: authEnabled ? 'false' : 'true',
+      AUTH_SECRET: randomBytes(32).toString('hex'),
     },
     timeout: 120 * 1000,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
   },
 
   use: {
@@ -56,7 +58,7 @@ export default defineConfig({
 
   projects: [
     // Only include Auth Enabled project when auth environment variables are set
-    ...(process.env.WEB_USERNAME?.trim() && process.env.WEB_PASSWORD?.trim()
+    ...(authEnabled
       ? [
           {
             name: 'Auth Enabled',

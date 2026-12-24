@@ -9,8 +9,9 @@ import {
   ChartLegendContent,
 } from '@/client/components/ui/chart'
 import { CartesianGrid, Line, LineChart, XAxis, YAxis, ReferenceLine } from 'recharts'
-import type { LegendPayload } from 'recharts'
+import type { LegendPayload, XAxisProps } from 'recharts'
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/client/components/ui/accordion'
+import { useChartHistory } from '@/client/context/chart-history'
 import { LanguageContext } from '@/client/context/language'
 import { useTranslation } from 'react-i18next'
 import { getLocalStorageItem, setLocalStorageItem } from '@/lib/utils'
@@ -31,6 +32,17 @@ export default function LineChartBase(props: Props) {
   const { referenceLineData, id, config, data, unit, onLegendClick, showDots = false } = props
   const lng = useContext<string>(LanguageContext)
   const { t } = useTranslation(lng)
+  // Live points are evenly spaced, near enough. History is averaged over longer periods than they are apart,
+  // so together they need a true time axis.
+  const timeAxis: XAxisProps =
+    useChartHistory().length > 0
+      ? {
+          type: 'number',
+          scale: 'time',
+          domain: ['dataMin', 'dataMax'],
+          dataKey: (point: { time: Date }) => point.time.getTime(),
+        }
+      : { dataKey: 'time' }
 
   // Track the previous id to detect changes
   const prevIdRef = useRef(id)
@@ -75,11 +87,11 @@ export default function LineChartBase(props: Props) {
               <ChartContainer config={config} className='mx-auto aspect-square h-96 w-full'>
                 <LineChart accessibilityLayer data={data}>
                   <XAxis
-                    dataKey='time'
+                    {...timeAxis}
                     tickLine={false}
                     axisLine={false}
                     tickMargin={8}
-                    tickFormatter={(timeStr: string) =>
+                    tickFormatter={(timeStr: string | number) =>
                       new Date(timeStr).toLocaleTimeString(lng, {
                         hour: 'numeric',
                         minute: 'numeric',

@@ -23,7 +23,7 @@ import {
 } from '@/app/actions'
 import { YamlSettings, SettingsType } from '@/server/settings'
 import PromiseSocket from '@/server/promise-socket'
-import InfluxWriter from '@/server/influxdb'
+import InfluxWriter, { InfluxReader } from '@/server/influxdb'
 import { signIn } from '@/auth'
 import { TEST_USERNAME, TEST_PASSWORD, TEST_HOSTNAME, TEST_PORT } from '../../utils/test-constants'
 import { AuthError } from 'next-auth'
@@ -95,6 +95,30 @@ describe('actions', () => {
   it('gets devices', async () => {
     const data = await getDevices()
     expect(data.devices).toEqual(result)
+  })
+
+  it('keeps devices in configured server order when responses finish out of order', async () => {
+    const firstDevice = { name: 'first-ups', description: '', rwVars: [], vars: {}, commands: [], clients: [] }
+    const secondDevice = { name: 'second-ups', description: '', rwVars: [], vars: {}, commands: [], clients: [] }
+    ;(YamlSettings.prototype.get as jest.Mock).mockImplementationOnce((key: keyof SettingsType) => {
+      const settings = {
+        NUT_SERVERS: [
+          { NAME: 'First', HOST: 'first', PORT: TEST_PORT, DISABLED: false },
+          { NAME: 'Second', HOST: 'second', PORT: TEST_PORT, DISABLED: false },
+        ],
+      }
+      return settings[key as keyof typeof settings]
+    })
+    ;(Nut.prototype.getDevices as jest.Mock)
+      .mockImplementationOnce(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+        return [firstDevice]
+      })
+      .mockResolvedValueOnce([secondDevice])
+
+    const data = await getDevices()
+
+    expect(data.devices?.map((device) => device.name)).toEqual(['first-ups', 'second-ups'])
   })
 
   describe.each([
@@ -201,6 +225,15 @@ describe('actions', () => {
     const result = await testInfluxConnection('http://localhost:8086', 'token123', 'myorg', 'mybucket')
     expect(result).toBe(void 0)
     expect(InfluxWriter.prototype.testConnection).toHaveBeenCalled()
+  })
+
+  it('tests reading from influx only when asked to', async () => {
+    const testRead = jest.spyOn(InfluxReader.prototype, 'testRead').mockRejectedValue(new Error('unauthorized'))
+    await testInfluxConnection('http://localhost:8086', 'token123', 'myorg', 'mybucket', false)
+    expect(testRead).not.toHaveBeenCalled()
+    await expect(testInfluxConnection('http://localhost:8086', 'token123', 'myorg', 'mybucket', true)).rejects.toThrow(
+      'unauthorized'
+    )
   })
 
   it('gets all commands for a device', async () => {
@@ -352,6 +385,44 @@ describe('actions', () => {
       const result = await runCommand(`${TEST_HOSTNAME}~${TEST_PORT}~foo`, 'test.battery.start')
       expect(result.error).toBeUndefined()
       expect(runSpy).toHaveBeenCalledWith('test.battery.start', 'foo')
+    })
+
+    it.each([
+      ['foo', 'first'],
+      [`Rack~${TEST_PORT}~foo`, 'second'],
+    ])('targets only the server that supplied the displayed UPS for %s', async (deviceId, host) => {
+      const servers = [
+        { NAME: 'second', HOST: 'first', PORT: TEST_PORT },
+        { NAME: 'Rack', HOST: 'second', PORT: TEST_PORT },
+      ]
+      const settings = YamlSettings.prototype.get as jest.Mock
+      settings.mockReturnValueOnce(servers).mockReturnValueOnce(servers).mockReturnValueOnce(servers)
+      const runSpy = (Nut.prototype.runCommand as jest.Mock).mockClear()
+      const dataSpy = (Nut.prototype.getData as jest.Mock).mockClear()
+
+      const { commandTarget } = await getDevice(deviceId)
+      expect(commandTarget).toEqual({ host, port: TEST_PORT, name: 'foo' })
+      await expect(runCommand(commandTarget, 'outlet.1.load.off')).resolves.toEqual({ error: undefined })
+      expect(runSpy).toHaveBeenCalledTimes(1)
+      expect(runSpy).toHaveBeenCalledWith('outlet.1.load.off', 'foo')
+      expect(runSpy.mock.contexts[0].getHost()).toBe(host)
+
+      const refreshed = await getDevice(deviceId, commandTarget)
+      expect(refreshed.commandTarget).toEqual(commandTarget)
+      expect(dataSpy.mock.contexts.map((nut: Nut) => nut.getHost())).toEqual([host, host])
+    })
+
+    it('does not fall back to an alias or another same-named device when an outlet server disappears', async () => {
+      const settings = YamlSettings.prototype.get as jest.Mock
+      settings.mockReturnValueOnce([{ NAME: 'removed', HOST: TEST_HOSTNAME, PORT: TEST_PORT }])
+      const runSpy = (Nut.prototype.runCommand as jest.Mock).mockClear()
+
+      await expect(runCommand({ host: 'removed', port: TEST_PORT, name: 'foo' }, 'outlet.1.load.off')).resolves.toEqual(
+        {
+          error: 'Device not found',
+        }
+      )
+      expect(runSpy).not.toHaveBeenCalled()
     })
 
     it('getAllCommands collects commands from composite ID path', async () => {

@@ -115,3 +115,27 @@ export const SUPPORTED_COMMANDS = {
 }
 
 export const DEFAULT_INFLUX_INTERVAL = 10
+
+// Chart time ranges in minutes (0 = all data)
+export const TIME_RANGES = [
+  { value: 0, label: 'all' },
+  { value: 1, label: '1min' },
+  { value: 5, label: '5min' },
+  { value: 30, label: '30min' },
+  { value: 60, label: '1hour' },
+  { value: 1440, label: '24hours' },
+]
+
+// "All data" needs an upper bound when it is read from InfluxDB
+export const MAX_HISTORY_MINUTES = 1440
+
+// The variables the charts plot
+export const CHART_FIELDS = [
+  'input.voltage',
+  'output.voltage',
+  'ups.realpower',
+  'ups.power',
+  'ambient.temperature',
+  'battery.temperature',
+  'ups.temperature',
+] as const

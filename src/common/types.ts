@@ -1,3 +1,5 @@
+import type { CHART_FIELDS } from '@/common/constants'
+
 export type VAR = {
   value: string | number
   description?: string
@@ -32,8 +34,15 @@ export type DevicesData = {
   failedServers: Array<string> | undefined
 }
 
+export type DeviceCommandTarget = {
+  host: string
+  port: number
+  name: string
+}
+
 export type DeviceData = {
   device: DEVICE
+  commandTarget: DeviceCommandTarget
   updated: Date
 }
 
@@ -50,3 +59,17 @@ export type VarDescription = {
   data: { [x: string]: string } | undefined
   error: string | undefined
 }
+
+export type ChartField = (typeof CHART_FIELDS)[number]
+
+// One row per averaged period, oldest first, the same periods for every field. time: start of the period, in
+// ms since the epoch. A missing or null value: no readings of that field in that period.
+export type ChartHistory = Array<{
+  time: number
+  values: Partial<Record<ChartField, number | null>>
+}>
+
+export type ChartHistoryResult =
+  | { status: 'disabled' } // not turned on, or InfluxDB isn't fully configured
+  | { status: 'unavailable' } // InfluxDB (or the lookup) failed or took too long
+  | { status: 'ok'; history: ChartHistory; now: number } // now: the server's clock, which history's times follow

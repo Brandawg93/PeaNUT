@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
+import { ChartField } from '@/common/types'
+import { useChartHistory } from '@/client/context/chart-history'
 import { useTimeRange } from '@/client/context/time-range'
 
-type DataPoint<T> = {
-  dataPoint: T
+type DataPoint = {
+  dataPoint: number | null // null: a period without readings, shown as a gap
   time: Date
 }
 
-export function useChartData<T = number>(id: string, updated: Date, value?: T) {
-  const [data, setData] = useState<DataPoint<T>[]>([])
+export function useChartData(id: string, updated: Date, field: ChartField, value?: number) {
+  const [data, setData] = useState<DataPoint[]>([])
   const prevDataRef = useRef(id)
   const isFirstRender = useRef(true)
   const { timeRange } = useTimeRange()
+  const history = useChartHistory()
+  const historyEnd = history.at(-1)?.time
 
   useEffect(() => {
     // Check if ID changed - reset data
@@ -38,8 +42,26 @@ export function useChartData<T = number>(id: string, updated: Date, value?: T) {
     }
   }, [id, value, updated])
 
+  // Forget the live points that the history covers, so a page left open doesn't collect them forever
+  useEffect(() => {
+    if (historyEnd === undefined) return
+    queueMicrotask(() => {
+      setData((prev) => prev.filter((point) => point.time.getTime() > historyEnd))
+    })
+  }, [historyEnd])
+
+  // The history first, then the live points after it. Every field has a value (or null) in every history
+  // row, so charts with two lines can keep pairing them by position.
+  const points: DataPoint[] =
+    historyEnd === undefined
+      ? data
+      : [
+          ...history.map((row) => ({ dataPoint: row.values[field] ?? null, time: new Date(row.time) })),
+          ...data.filter((point) => point.time.getTime() > historyEnd),
+        ]
+
   // Filter data based on time range
-  const filteredData = data.filter((point) => {
+  const filteredData = points.filter((point) => {
     if (timeRange === 0) return true // Show all data
 
     const cutoffTime = new Date()

@@ -46,6 +46,7 @@ export const useDashboardSections = () => {
       { key: 'KPIS', enabled: true },
       { key: 'CHARTS', enabled: true },
       { key: 'VARIABLES', enabled: true },
+      { key: 'OUTLETS', enabled: true },
     ]
   )
 }
@@ -156,6 +157,7 @@ export const SettingsProvider = ({ children }: { readonly children: React.ReactN
         influxBucket,
         influxInterval,
         nutServers,
+        influxReadHistory,
       ] = await Promise.all([
         getSettings('DATE_FORMAT'),
         getSettings('TIME_FORMAT'),
@@ -168,6 +170,7 @@ export const SettingsProvider = ({ children }: { readonly children: React.ReactN
         getSettings('INFLUX_BUCKET'),
         getSettings('INFLUX_INTERVAL'),
         getSettings('NUT_SERVERS'),
+        getSettings('INFLUX_READ_HISTORY'),
       ])
       if (!mountedRef.current) return
 
@@ -183,6 +186,7 @@ export const SettingsProvider = ({ children }: { readonly children: React.ReactN
         INFLUX_BUCKET: influxBucket || '',
         INFLUX_INTERVAL: influxInterval || 10,
         NUT_SERVERS: nutServers || [],
+        INFLUX_READ_HISTORY: influxReadHistory || false,
       })
     } catch {
       if (!mountedRef.current) return
@@ -198,6 +202,7 @@ export const SettingsProvider = ({ children }: { readonly children: React.ReactN
         INFLUX_BUCKET: '',
         INFLUX_INTERVAL: 10,
         NUT_SERVERS: [],
+        INFLUX_READ_HISTORY: false,
       })
     }
   }, [])

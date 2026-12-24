@@ -6,11 +6,15 @@ import LineChartBase from '@/client/components/line-charts/line-chart-base'
 import { useTemperatureUnit } from '@/client/context/settings'
 import { useTimeRange } from '@/client/context/time-range'
 import { device } from '../../../../__mocks__/chartData'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Nut } from '@/server/nut'
 import PromiseSocket from '@/server/promise-socket'
 
 jest.mock('@/client/components/line-charts/line-chart-base', () => jest.fn(() => null))
-jest.mock('@/client/context/settings', () => ({ useTemperatureUnit: jest.fn() }))
+jest.mock('@/client/context/settings', () => ({
+  useTemperatureUnit: jest.fn(),
+  useSettings: () => ({ settings: {} }),
+}))
 jest.mock('@/client/context/time-range', () => ({ useTimeRange: jest.fn() }))
 
 const mockedLineChart = jest.mocked(LineChartBase)
@@ -50,7 +54,15 @@ describe('TemperatureChart', () => {
       'ups.temperature': Object.freeze({ value: '32.5' }),
     })
     await act(async () => {
-      render(<ChartsContainer vars={vars} data={{ device, updated }} name={device.name} />)
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <ChartsContainer
+            vars={vars}
+            data={{ device, commandTarget: { host: 'localhost', port: 3493, name: device.name }, updated }}
+            name={device.name}
+          />
+        </QueryClientProvider>
+      )
     })
 
     expect(chartProps()).toMatchObject({
@@ -89,7 +101,19 @@ describe('TemperatureChart', () => {
     let view!: ReturnType<typeof render>
     const renderPoll = async (vars: ComponentProps<typeof ChartsContainer>['vars']) => {
       await act(async () => {
-        const chart = <ChartsContainer vars={vars} data={{ device, updated: new Date() }} name={device.name} />
+        const chart = (
+          <QueryClientProvider client={new QueryClient()}>
+            <ChartsContainer
+              vars={vars}
+              data={{
+                device,
+                commandTarget: { host: 'localhost', port: 3493, name: device.name },
+                updated: new Date(),
+              }}
+              name={device.name}
+            />
+          </QueryClientProvider>
+        )
         if (view) view.rerender(chart)
         else view = render(chart)
       })
@@ -123,7 +147,15 @@ describe('TemperatureChart', () => {
       expect(vars['battery.temperature'].value).toBe(0)
 
       await act(async () => {
-        render(<ChartsContainer vars={vars} data={{ device, updated }} name={device.name} />)
+        render(
+          <QueryClientProvider client={new QueryClient()}>
+            <ChartsContainer
+              vars={vars}
+              data={{ device, commandTarget: { host: 'localhost', port: 3493, name: device.name }, updated }}
+              name={device.name}
+            />
+          </QueryClientProvider>
+        )
       })
 
       expect(Object.keys(chartProps().config)).toEqual(['time', 'batteryTemperature', 'upsTemperature'])
