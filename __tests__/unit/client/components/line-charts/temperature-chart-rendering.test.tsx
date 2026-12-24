@@ -20,15 +20,16 @@ jest.mock('recharts', () => {
 })
 
 it('renders isolated temperature readings as visible dots without connecting across missing polls', async () => {
+  const base = new Date('2026-01-01T00:00:00Z').getTime()
   let view!: ReturnType<typeof render>
   await act(async () => {
-    view = render(<TemperatureChart id='ups' updated={new Date()} upsTemperature={20} />)
+    view = render(<TemperatureChart id='ups' updated={new Date(base)} upsTemperature={20} />)
   })
   await act(async () => {
-    view.rerender(<TemperatureChart id='ups' updated={new Date()} />)
+    view.rerender(<TemperatureChart id='ups' updated={new Date(base + 60_000)} />)
   })
   await act(async () => {
-    view.rerender(<TemperatureChart id='ups' updated={new Date()} upsTemperature={21} />)
+    view.rerender(<TemperatureChart id='ups' updated={new Date(base + 120_000)} upsTemperature={21} />)
   })
 
   await waitFor(() => {
