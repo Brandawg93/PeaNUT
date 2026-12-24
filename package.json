@@ -1,6 +1,6 @@
 {
   "name": "peanut",
-  "version": "6.3.0",
+  "version": "6.2.0",
   "private": true,
   "packageManager": "pnpm@10.25.0",
   "scripts": {
