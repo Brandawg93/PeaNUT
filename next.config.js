@@ -7,6 +7,10 @@ const withBundleAnalyzer = require('@next/bundle-analyzer')({
 
 const nextConfig = {
   output: 'standalone',
+  logging: {
+    // Settings actions accept credentials. Next.js logs their arguments in development by default.
+    serverFunctions: false,
+  },
   // Disable typedRoutes so custom next-ws exports like UPGRADE are allowed
   typedRoutes: false,
   images: {

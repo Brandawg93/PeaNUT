@@ -8,6 +8,8 @@ const PORT = process.env.PORT ?? 3000
 // Set webServer.url and use.baseURL with the location of the WebServer respecting the correct set port
 const baseURL = `http://localhost:${PORT}`
 const authEnabled = Boolean(process.env.WEB_USERNAME?.trim() && process.env.WEB_PASSWORD?.trim())
+const browserTestIgnore = ['**/auth-enabled.test.tsx', '**/api/**']
+const additionalBrowserTestIgnore = [...browserTestIgnore, '**/settings/notifications.test.ts']
 
 // Reference: https://playwright.dev/docs/test-configuration
 export default defineConfig({
@@ -80,21 +82,21 @@ export default defineConfig({
             use: {
               ...devices['Desktop Chrome'],
             },
-            testIgnore: ['**/auth-enabled.test.tsx', '**/api/**'],
+            testIgnore: browserTestIgnore,
           },
           {
             name: 'Desktop Firefox',
             use: {
               ...devices['Desktop Firefox'],
             },
-            testIgnore: ['**/auth-enabled.test.tsx', '**/api/**'],
+            testIgnore: additionalBrowserTestIgnore,
           },
           {
             name: 'Desktop Safari',
             use: {
               ...devices['Desktop Safari'],
             },
-            testIgnore: ['**/auth-enabled.test.tsx', '**/api/**'],
+            testIgnore: additionalBrowserTestIgnore,
           },
           // Test against mobile viewports.
           {
@@ -102,12 +104,12 @@ export default defineConfig({
             use: {
               ...devices['Pixel 5'],
             },
-            testIgnore: ['**/auth-enabled.test.tsx', '**/api/**'],
+            testIgnore: additionalBrowserTestIgnore,
           },
           {
             name: 'Mobile Safari',
             use: devices['iPhone 12'],
-            testIgnore: ['**/auth-enabled.test.tsx', '**/api/**'],
+            testIgnore: additionalBrowserTestIgnore,
           },
         ]),
   ],

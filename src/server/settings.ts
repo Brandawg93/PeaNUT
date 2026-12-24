@@ -21,6 +21,7 @@ const ISettings = {
   INFLUX_ORG: '',
   INFLUX_BUCKET: '',
   INFLUX_INTERVAL: DEFAULT_INFLUX_INTERVAL,
+  NOTIFICATIONS: {} as unknown,
   INFLUX_READ_HISTORY: false,
   DATE_FORMAT: 'MM/DD/YYYY',
   TIME_FORMAT: '12-hour',
@@ -84,6 +85,8 @@ export class YamlSettings {
         this.debug.debug('Processing environment variable', { key, hasValue: !!envValue })
         if (key === 'NUT_SERVERS') {
           this.data[key] = JSON.parse(envValue) as server[]
+        } else if (key === 'NOTIFICATIONS') {
+          this.data[key] = JSON.parse(envValue)
         } else if (key === 'DASHBOARD_SECTIONS') {
           this.data[key] = JSON.parse(envValue) as DashboardSectionConfig
         } else if (key === 'INFLUX_INTERVAL') {
@@ -98,6 +101,10 @@ export class YamlSettings {
           this.data[key] = envValue
         }
       } catch (error) {
+        if (key === 'NOTIFICATIONS') {
+          console.error('Error parsing NOTIFICATIONS: expected a JSON object.')
+          continue
+        }
         this.debug.error('Error parsing environment variable', {
           key,
           error: error instanceof Error ? error.message : String(error),
@@ -168,8 +175,11 @@ export class YamlSettings {
         this.save()
       }
     } catch (error) {
-      this.debug.error('Error loading settings file', { error: error instanceof Error ? error.message : String(error) })
-      console.error('Error loading settings file:', error instanceof Error ? error.message : error)
+      // YAML parser messages can include the source line, including stored credentials.
+      let message = error instanceof Error ? error.message : String(error)
+      if (error instanceof Error && error.name === 'YAMLException') message = 'Invalid YAML.'
+      this.debug.error('Error loading settings file', { error: message })
+      console.error('Error loading settings file:', message)
     }
 
     this.normalizeDashboardSections()
@@ -298,6 +308,10 @@ How to fix (Docker):
       this.normalizeDashboardSections()
       return this.save()
     } catch (error) {
+      if (error instanceof Error && error.name === 'YAMLException') {
+        // eslint-disable-next-line preserve-caught-error -- The YAML exception can contain credentials.
+        throw new Error('Failed to import settings: Invalid YAML.')
+      }
       throw new Error(`Failed to import settings: ${error instanceof Error ? error.message : String(error)}`, {
         cause: error,
       })
