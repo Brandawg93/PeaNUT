@@ -5,6 +5,7 @@ import LineChart from './line-chart-base'
 import type { LegendPayload } from 'recharts'
 import { useChartData } from './hooks/useChartData'
 import { BaseChartProps } from './types/chart-types'
+import { computeStatusSpans } from './utils/status-spans'
 import { useTemperatureUnit } from '@/client/context/settings'
 
 type Props = Readonly<
@@ -17,22 +18,26 @@ type Props = Readonly<
 const convertTemperature = (value: number, unit: 'celsius' | 'fahrenheit') =>
   unit === 'fahrenheit' ? Math.round((value * (9 / 5) + 32) * 10) / 10 : value
 
-export default function TemperatureChart({ id, updated, ambientTemperature, batteryTemperature }: Props) {
+export default function TemperatureChart({ id, updated, status, ambientTemperature, batteryTemperature }: Props) {
   const lng = useContext<string>(LanguageContext)
   const { t } = useTranslation(lng)
   const temperatureUnit = useTemperatureUnit()
   const [showAmbient, setShowAmbient] = useState<boolean>(true)
   const [showBattery, setShowBattery] = useState<boolean>(true)
 
-  const ambientTemperatureData = useChartData(id, updated, ambientTemperature)
-  const batteryTemperatureData = useChartData(id, updated, batteryTemperature)
+  const ambientTemperatureData = useChartData(id, updated, ambientTemperature, status)
+  const batteryTemperatureData = useChartData(id, updated, batteryTemperature, status)
 
-  const chartData = useMemo(() => {
+  const { chartData, statusSpans } = useMemo(() => {
     const maxLength = Math.max(ambientTemperatureData.length, batteryTemperatureData.length)
-    return Array.from({ length: maxLength }).map((_, index) => {
+    const statusPoints = Array.from({ length: maxLength }).map((_, index) => {
+      const point = ambientTemperatureData[index] ?? batteryTemperatureData[index]
+      return { time: point.time, status: point.status }
+    })
+    const rows = Array.from({ length: maxLength }).map((_, index) => {
       const ambientPoint = ambientTemperatureData[index]
       const batteryPoint = batteryTemperatureData[index]
-      const time = ambientPoint?.time ?? batteryPoint?.time ?? new Date()
+      const time = statusPoints[index].time
 
       return {
         time,
@@ -42,6 +47,7 @@ export default function TemperatureChart({ id, updated, ambientTemperature, batt
           showBattery && batteryPoint ? convertTemperature(batteryPoint.dataPoint, temperatureUnit) : undefined,
       }
     })
+    return { chartData: rows, statusSpans: computeStatusSpans(statusPoints) }
   }, [ambientTemperatureData, batteryTemperatureData, showAmbient, showBattery, temperatureUnit])
 
   const handleLegendClick = (payload: LegendPayload) => {
@@ -56,6 +62,7 @@ export default function TemperatureChart({ id, updated, ambientTemperature, batt
     <LineChart
       id='temperature-chart'
       onLegendClick={handleLegendClick}
+      statusSpans={statusSpans}
       config={{
         time: {
           label: 'Time',

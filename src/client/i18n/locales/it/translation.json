@@ -28,6 +28,14 @@
     "ambientTemperature": "Temperatura ambiente",
     "batteryTemperature": "Temperatura batteria"
   },
+  "loadChart": {
+    "load": "Carico",
+    "maxLoad": "Carico massimo"
+  },
+  "lineChart": {
+    "onBattery": "A batteria",
+    "lowBattery": "Batteria scarica"
+  },
   "grid": {
     "key": "Chiave",
     "value": "Valore",
@@ -199,6 +207,7 @@
   },
   "volt-amps-chart": "Potere apparente",
   "temperature-chart": "Temperatura",
+  "load-chart": "Carico",
   "volts-chart": "Voltaggio",
   "watts-chart": "Vero potere",
   "accordion-grid": "Dati UPS",

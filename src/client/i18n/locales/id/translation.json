@@ -28,6 +28,14 @@
     "ambientTemperature": "Suhu Lingkungan",
     "batteryTemperature": "Suhu Baterai"
   },
+  "loadChart": {
+    "load": "Beban",
+    "maxLoad": "Beban Maksimum"
+  },
+  "lineChart": {
+    "onBattery": "Menggunakan Baterai",
+    "lowBattery": "Baterai Lemah"
+  },
   "grid": {
     "key": "Kunci",
     "value": "Nilai",
@@ -201,6 +209,7 @@
   "watts-chart": "Daya Aktif",
   "volt-amps-chart": "Daya Semu",
   "temperature-chart": "Suhu",
+  "load-chart": "Beban",
   "accordion-grid": "Data UPS",
   "login": {
     "title": "Silakan masuk untuk melanjutkan.",

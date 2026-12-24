@@ -27,6 +27,14 @@
     "ambientTemperature": "Temperatura ambiente",
     "batteryTemperature": "Temperatura de la batería"
   },
+  "loadChart": {
+    "load": "Carga",
+    "maxLoad": "Carga máxima"
+  },
+  "lineChart": {
+    "onBattery": "Con batería",
+    "lowBattery": "Batería baja"
+  },
   "grid": {
     "key": "Clave",
     "value": "Valor",
@@ -198,6 +206,7 @@
   },
   "volt-amps-chart": "Potencia aparente",
   "temperature-chart": "Temperatura",
+  "load-chart": "Carga",
   "volts-chart": "Voltaje",
   "watts-chart": "Potencia real",
   "accordion-grid": "Datos de UPS",

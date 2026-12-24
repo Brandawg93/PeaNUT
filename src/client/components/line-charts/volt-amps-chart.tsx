@@ -6,6 +6,7 @@ import LineChart from './line-chart-base'
 import type { LegendPayload } from 'recharts'
 import { useChartData } from './hooks/useChartData'
 import { BaseChartProps } from './types/chart-types'
+import { computeStatusSpans } from './utils/status-spans'
 
 type Props = Readonly<
   BaseChartProps & {
@@ -14,11 +15,11 @@ type Props = Readonly<
   }
 >
 
-export default function VoltAmpsChart({ id, power, powerNominal, updated }: Props) {
+export default function VoltAmpsChart({ id, power, powerNominal, updated, status }: Props) {
   const lng = useContext<string>(LanguageContext)
   const { t } = useTranslation(lng)
   const [showPower, setShowPower] = useState<boolean>(true)
-  const powerData = useChartData(id, updated, power)
+  const powerData = useChartData(id, updated, power, status)
 
   const referenceLineData = powerNominal ? [{ label: t('voltAmpsChart.nominalPower'), value: powerNominal }] : []
 
@@ -33,6 +34,7 @@ export default function VoltAmpsChart({ id, power, powerNominal, updated }: Prop
       id='volt-amps-chart'
       onLegendClick={handleLegendClick}
       referenceLineData={referenceLineData}
+      statusSpans={computeStatusSpans(powerData)}
       config={{
         time: {
           label: 'Time',

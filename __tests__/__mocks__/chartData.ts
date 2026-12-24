@@ -35,6 +35,12 @@ export const device: DEVICE = {
     'ups.realpower.nominal': {
       value: '120',
     },
+    'ups.load': {
+      value: '42',
+    },
+    'ups.status': {
+      value: 'OL',
+    },
   },
   rwVars: [],
   commands: [],
