@@ -195,7 +195,12 @@ describe('TemperatureChart', () => {
     })
     await act(async () => {
       view.rerender(
-        <TemperatureChart id='ups' updated={new Date(updated.getTime() + 120_000)} ambientTemperature={21} upsTemperature={32} />
+        <TemperatureChart
+          id='ups'
+          updated={new Date(updated.getTime() + 120_000)}
+          ambientTemperature={21}
+          upsTemperature={32}
+        />
       )
     })
 
