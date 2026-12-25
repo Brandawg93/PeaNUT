@@ -5,7 +5,7 @@ import { server } from '../common/types'
 import { DEFAULT_INFLUX_INTERVAL } from '@/common/constants'
 import { createDebugLogger } from '@/server/debug'
 
-export type DashboardSectionKey = 'KPIS' | 'CHARTS' | 'VARIABLES' | 'OUTLETS'
+export type DashboardSectionKey = 'KPIS' | 'CHARTS' | 'VARIABLES' | 'OUTLETS' | 'CLIENTS'
 
 export type DashboardSectionConfig = Array<{
   key: DashboardSectionKey
@@ -29,6 +29,7 @@ const ISettings = {
     { key: 'CHARTS', enabled: true },
     { key: 'VARIABLES', enabled: true },
     { key: 'OUTLETS', enabled: true },
+    { key: 'CLIENTS', enabled: true },
   ] as DashboardSectionConfig,
   DISABLE_VERSION_CHECK: false,
   TEMPERATURE_UNIT: 'celsius' as TemperatureUnit,
@@ -182,11 +183,12 @@ export class YamlSettings {
       { key: 'CHARTS', enabled: true },
       { key: 'VARIABLES', enabled: true },
       { key: 'OUTLETS', enabled: true },
+      { key: 'CLIENTS', enabled: true },
     ]
   }
 
   private normalizeDashboardSections(): void {
-    const defaultSectionKeys: DashboardSectionKey[] = ['KPIS', 'CHARTS', 'VARIABLES', 'OUTLETS']
+    const defaultSectionKeys: DashboardSectionKey[] = ['KPIS', 'CHARTS', 'VARIABLES', 'OUTLETS', 'CLIENTS']
     const currentSections = Array.isArray(this.data.DASHBOARD_SECTIONS) ? this.data.DASHBOARD_SECTIONS : []
     const existingKeys = new Set(currentSections.map((section) => section.key))
 

@@ -198,6 +198,7 @@ describe('YamlSettings', () => {
           { key: 'CHARTS', enabled: true },
           { key: 'VARIABLES', enabled: true },
           { key: 'OUTLETS', enabled: true },
+          { key: 'CLIENTS', enabled: true },
         ])
         expect(settings.get('DISABLE_VERSION_CHECK')).toBe(true)
         expect(settings.get('TEMPERATURE_UNIT')).toBe('fahrenheit')
@@ -402,6 +403,7 @@ describe('YamlSettings', () => {
         { key: 'CHARTS', enabled: true },
         { key: 'VARIABLES', enabled: true },
         { key: 'OUTLETS', enabled: true },
+        { key: 'CLIENTS', enabled: true },
       ])
     })
   })

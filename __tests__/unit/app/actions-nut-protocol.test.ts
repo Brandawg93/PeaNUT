@@ -16,6 +16,7 @@ jest.mock('@/server/settings', () => ({
   })),
 }))
 jest.mock('@/auth', () => ({ signIn: jest.fn(), signOut: jest.fn() }))
+jest.mock('@/server/client-names', () => ({ getClientNames: async () => ({}) }))
 jest.mock('@/server/influxdb', () => ({ __esModule: true, default: jest.fn() }))
 jest.mock('chokidar', () => ({ watch: () => ({ on: jest.fn() }) }))
 
@@ -25,6 +26,7 @@ const variables = {
 }
 const commands = ['beeper.disable']
 const rwVars = ['battery.charge']
+const clients = ['192.168.1.2', '::1']
 const requests: string[] = []
 let rejectedCommands: Set<string>
 let server: Server
@@ -50,6 +52,8 @@ function reply(command: string): string {
       return `BEGIN ${command}\nCMD ${device} beeper.disable\nEND ${command}\n`
     case 'GET UPSDESC':
       return `UPSDESC ${device} "UniFi UPS"\n`
+    case 'LIST CLIENT':
+      return `BEGIN ${command}\n${clients.map((client) => `CLIENT ${device} ${client}\n`).join('')}END ${command}\n`
     default:
       throw new Error(`Unexpected NUT command: ${command}`)
   }
@@ -112,6 +116,8 @@ describe.each([
     expect(requests).not.toContain('LIST RW upst01')
     expect(requests).not.toContain('LIST CMD upst01')
     expect(requests).not.toContain('GET UPSDESC upst01')
+    expect(requests).not.toContain('LIST CLIENT upst01')
+    expect(device.clients).toEqual([])
   })
 
   it.each([
@@ -120,6 +126,8 @@ describe.each([
     { failing: ['LIST CMD'] },
     { failing: ['GET UPSDESC'] },
     { failing: ['LIST RW', 'LIST CMD', 'GET UPSDESC'] },
+    { failing: ['LIST CLIENT'] },
+    { failing: ['LIST RW', 'LIST CMD', 'GET UPSDESC', 'LIST CLIENT'] },
   ])('preserves live data when optional commands fail: $failing', async ({ failing }) => {
     rejectedCommands = new Set(failing)
     const devices = await load()
@@ -138,6 +146,9 @@ describe.each([
       })
     } else {
       expect(requests).toContain('GET UPSDESC upst01')
+      // Read live on every device page refresh; an unsupported LIST CLIENT degrades to no clients.
+      expect(requests).toContain('LIST CLIENT upst01')
+      expect(device.clients).toEqual(rejectedCommands.has('LIST CLIENT') ? [] : clients)
     }
   })
 })
