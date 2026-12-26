@@ -4,7 +4,18 @@ import { NextResponse, type NextRequest } from 'next/server'
 export const { GET } = handlers
 
 const CREDENTIALS_CALLBACK_PATH = '/api/auth/callback/credentials'
-const FAILED_SIGN_IN_MARKER = 'error=CredentialsSignin'
+const FAILED_SIGN_IN_ERROR = 'CredentialsSignin'
+
+// Parse the target URL and compare its top-level `error` query parameter.
+// A substring search would also match a successful sign-in whose
+// callbackUrl happens to contain the marker text.
+function hasSignInError(urlValue: string): boolean {
+  try {
+    return new URL(urlValue, 'http://localhost').searchParams.get('error') === FAILED_SIGN_IN_ERROR
+  } catch {
+    return false
+  }
+}
 
 // Auth.js answers a failed credentials sign-in with a redirect (or a JSON
 // body) pointing at the login page with `error=CredentialsSignin`, using a
@@ -14,13 +25,13 @@ const FAILED_SIGN_IN_MARKER = 'error=CredentialsSignin'
 // pass through untouched.
 async function isFailedSignIn(response: Response): Promise<boolean> {
   const location = response.headers.get('location')
-  if (location?.includes(FAILED_SIGN_IN_MARKER)) {
+  if (location && hasSignInError(location)) {
     return true
   }
   if (response.status === 200 && response.headers.get('content-type')?.includes('application/json')) {
     try {
       const body = (await response.clone().json()) as { url?: unknown }
-      return typeof body?.url === 'string' && body.url.includes(FAILED_SIGN_IN_MARKER)
+      return typeof body?.url === 'string' && hasSignInError(body.url)
     } catch {
       return false
     }

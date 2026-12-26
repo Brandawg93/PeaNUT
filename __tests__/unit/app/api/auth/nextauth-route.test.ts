@@ -135,6 +135,30 @@ describe('POST /api/auth/[...nextauth]', () => {
     expect(response).toBe(inner)
   })
 
+  test('passes a successful sign-in through when the marker only appears inside callbackUrl', async () => {
+    const inner = authResponse({
+      status: 302,
+      location: 'http://localhost:3000/login?callbackUrl=%2Flogin%3Ferror%3DCredentialsSignin',
+    })
+    mockHandlersPost.mockResolvedValue(inner)
+
+    const response = await POST(makeRequest('/api/auth/callback/credentials'))
+
+    expect(response).toBe(inner)
+  })
+
+  test('passes a successful JSON sign-in through when the marker only appears inside callbackUrl', async () => {
+    const inner = authResponse({
+      status: 200,
+      body: { url: 'http://localhost:3000/login?callbackUrl=%2Flogin%3Ferror%3DCredentialsSignin' },
+    })
+    mockHandlersPost.mockResolvedValue(inner)
+
+    const response = await POST(makeRequest('/api/auth/callback/credentials'))
+
+    expect(response).toBe(inner)
+  })
+
   test('passes other auth routes through untouched, even with an error location', async () => {
     const inner = authResponse({ status: 302, location: FAILED_LOCATION })
     mockHandlersPost.mockResolvedValue(inner)

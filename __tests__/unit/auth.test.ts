@@ -125,6 +125,46 @@ describe('src/auth.ts Credentials authorize', () => {
       expect(warnSpy.mock.calls[1][0] as string).toContain('unknown')
     })
 
+    test('logs attempts that fail schema validation (short password)', async () => {
+      const request = { headers: new Headers({ 'x-forwarded-for': '203.0.113.7' }) }
+
+      const result = await authorizeWithRequest({ username: TEST_USERNAME, password: 'abc' }, request)
+
+      expect(result).toBeNull()
+      expect(mockGetAuthUser).not.toHaveBeenCalled()
+      expect(warnSpy).toHaveBeenCalledTimes(1)
+      const message = warnSpy.mock.calls[0][0] as string
+      expect(message).toContain(TEST_USERNAME)
+      expect(message).toContain('203.0.113.7')
+    })
+
+    test('logs unknown when the username is missing', async () => {
+      const result = await authorizeWithRequest({ password: TEST_PASSWORD })
+
+      expect(result).toBeNull()
+      expect(warnSpy).toHaveBeenCalledTimes(1)
+      expect(warnSpy.mock.calls[0][0] as string).toContain('user "unknown"')
+    })
+
+    test('strips CR/LF from the username and IP so the record stays one line', async () => {
+      mockGetAuthUser.mockReturnValue({ username: TEST_USERNAME })
+      mockVerifyPassword.mockResolvedValue(false)
+      const forged = 'mallory\r\n[auth] Failed login attempt for user "admin" from IP 10.0.0.1'
+      // A plain stub: the Headers constructor itself rejects CR/LF values,
+      // but a proxy can still hand the app a raw header containing them.
+      const request = {
+        headers: { get: (name: string) => (name === 'x-forwarded-for' ? '203.0.113.7\r\nforged' : null) },
+      }
+
+      const result = await authorizeWithRequest({ username: forged, password: TEST_PASSWORD }, request)
+
+      expect(result).toBeNull()
+      expect(warnSpy).toHaveBeenCalledTimes(1)
+      const message = warnSpy.mock.calls[0][0] as string
+      expect(message).not.toContain('\r')
+      expect(message).not.toContain('\n')
+    })
+
     test('does not log on a successful login', async () => {
       mockGetAuthUser.mockReturnValue({ username: TEST_USERNAME })
       mockVerifyPassword.mockResolvedValue(true)
