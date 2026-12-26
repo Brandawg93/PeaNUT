@@ -16,11 +16,15 @@ export default class InfluxWriter {
   private readonly writeApi: ReturnType<InfluxDB['getWriteApi']>
   private readonly url: string
   private readonly token: string
+  private readonly org: string
+  private readonly bucket: string
   private readonly debug: ReturnType<typeof createDebugLogger>
 
   constructor(url: string, token: string, org: string, bucket: string) {
     this.url = url
     this.token = token
+    this.org = org
+    this.bucket = bucket
     this.debug = createDebugLogger('INFLUXDB')
     this.writeApi = new InfluxDB({ url, token }).getWriteApi(org, bucket, 's')
     this.debug.info('InfluxWriter initialized', { url, org, bucket })
@@ -32,6 +36,14 @@ export default class InfluxWriter {
     const ping = new PingAPI(influx)
     try {
       const result = await ping.getPing()
+      // The ping doesn't use the token. An empty write checks the token, the org and the bucket, and stores
+      // nothing: InfluxDB answers 401 (wrong token), 403 (can't write), 404 (no such org or bucket) or 204.
+      // WriteApi sends nothing when there is nothing to write, so this goes through the client's transport.
+      const query = new URLSearchParams({ org: this.org, bucket: this.bucket, precision: 's' })
+      await influx.transport.request(`/api/v2/write?${query}`, '', {
+        method: 'POST',
+        headers: { 'content-type': 'text/plain; charset=utf-8' },
+      })
       this.debug.info('InfluxDB connection test successful')
       return result
     } catch (error) {

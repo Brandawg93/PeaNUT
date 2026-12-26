@@ -18,8 +18,10 @@ jest.mock('@influxdata/influxdb-client', () => {
     writePoint: jest.fn(),
     close: jest.fn(),
   }
+  const mockRequest = jest.fn()
   const mockInfluxDB = jest.fn().mockImplementation(() => ({
     getWriteApi: jest.fn().mockReturnValue(mockWriteApi),
+    transport: { request: mockRequest },
   }))
   mockInfluxDB.prototype = { getWriteApi: jest.fn().mockReturnValue(mockWriteApi) }
 
