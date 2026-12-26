@@ -178,7 +178,7 @@ export async function testInfluxConnection(
 ) {
   const influxdata = new InfluxWriter(host, token, org, bucket)
   const result = await influxdata.testConnection()
-  // The ping above doesn't use the token
+  // The connection test checks that the token can write; the history also needs it to read
   if (checkRead) await new InfluxReader(host, token, org, bucket).testRead()
   return result
 }
