@@ -82,4 +82,60 @@ describe('src/auth.ts Credentials authorize', () => {
     const result = await authorize({ username: TEST_USERNAME, password: TEST_PASSWORD })
     expect(result).toEqual({ name: TEST_USERNAME })
   })
+
+  describe('failed login logging', () => {
+    const authorizeWithRequest = (credentials: unknown, request?: unknown) =>
+      (authorize as (c: unknown, r?: unknown) => Promise<unknown>)(credentials, request)
+    let warnSpy: jest.SpyInstance
+
+    beforeEach(() => {
+      warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    })
+
+    afterEach(() => {
+      warnSpy.mockRestore()
+    })
+
+    test('logs the client IP from x-forwarded-for on a failed login', async () => {
+      mockGetAuthUser.mockReturnValue({ username: TEST_USERNAME })
+      mockVerifyPassword.mockResolvedValue(false)
+      const request = { headers: new Headers({ 'x-forwarded-for': '203.0.113.7, 10.0.0.1' }) }
+
+      const result = await authorizeWithRequest({ username: TEST_USERNAME, password: TEST_PASSWORD }, request)
+
+      expect(result).toBeNull()
+      expect(warnSpy).toHaveBeenCalledTimes(1)
+      const message = warnSpy.mock.calls[0][0] as string
+      expect(message).toContain(TEST_USERNAME)
+      expect(message).toContain('203.0.113.7')
+      expect(message).not.toContain(TEST_PASSWORD)
+    })
+
+    test('falls back to x-real-ip, then to unknown when no request is given', async () => {
+      mockGetAuthUser.mockReturnValue({ username: TEST_USERNAME })
+      mockVerifyPassword.mockResolvedValue(false)
+
+      await authorizeWithRequest(
+        { username: TEST_USERNAME, password: TEST_PASSWORD },
+        { headers: new Headers({ 'x-real-ip': '198.51.100.23' }) }
+      )
+      expect(warnSpy.mock.calls[0][0] as string).toContain('198.51.100.23')
+
+      await authorizeWithRequest({ username: TEST_USERNAME, password: TEST_PASSWORD })
+      expect(warnSpy.mock.calls[1][0] as string).toContain('unknown')
+    })
+
+    test('does not log on a successful login', async () => {
+      mockGetAuthUser.mockReturnValue({ username: TEST_USERNAME })
+      mockVerifyPassword.mockResolvedValue(true)
+
+      const result = await authorizeWithRequest(
+        { username: TEST_USERNAME, password: TEST_PASSWORD },
+        { headers: new Headers({ 'x-forwarded-for': '203.0.113.7' }) }
+      )
+
+      expect(result).toEqual({ name: TEST_USERNAME })
+      expect(warnSpy).not.toHaveBeenCalled()
+    })
+  })
 })
