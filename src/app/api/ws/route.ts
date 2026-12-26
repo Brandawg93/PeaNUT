@@ -2,6 +2,7 @@ import * as net from 'node:net'
 import { getToken } from 'next-auth/jwt'
 import { getSettings } from '@/app/actions'
 import { server } from '@/common/types'
+import { isAuthEnabled } from '@/server/auth-config'
 
 interface NutConfig {
   host: string
@@ -32,7 +33,7 @@ export async function UPGRADE(
   _server: import('ws').WebSocketServer,
   request: import('next/server').NextRequest
 ) {
-  if (process.env.WEB_USERNAME && process.env.WEB_PASSWORD) {
+  if (isAuthEnabled()) {
     const forwardedProto = request.headers.get('x-forwarded-proto')
     const normalizedForwardedProto = (forwardedProto ?? '').split(',')[0].trim().toLowerCase()
     const secureCookie = normalizedForwardedProto === 'https' || request.nextUrl.protocol === 'https:'
