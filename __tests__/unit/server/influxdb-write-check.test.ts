@@ -46,7 +46,7 @@ const testConnection = (writeUrl = url, org = 'my-org', bucket = 'my-bucket') =>
 
 describe('InfluxWriter.testConnection', () => {
   it('pings, then sends an empty write with the token to the org and bucket', async () => {
-    await expect(testConnection()).resolves.not.toThrow()
+    await expect(testConnection()).resolves.toBeUndefined()
     expect(requests.map((r) => r.url?.split('?')[0])).toEqual(['/ping', '/api/v2/write'])
     const write = requests[1]
     expect(write.method).toBe('POST')
