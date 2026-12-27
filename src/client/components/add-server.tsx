@@ -150,7 +150,7 @@ export default function AddServer({
       <Card className='border-border bg-card mb-4 w-full gap-0 border pt-0 shadow-none'>
         <Toaster position='top-center' theme={theme as 'light' | 'dark' | 'system'} richColors />
         <div className='flex justify-between'>
-          <div className='pt-2 pl-2'>{pingIcon()}</div>
+          <div className='ps-2 pt-2'>{pingIcon()}</div>
           <Button
             variant='ghost'
             className='text-md cursor-pointer px-3 shadow-none'

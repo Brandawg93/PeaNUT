@@ -74,7 +74,7 @@ export default function SetupClientPage() {
                 t('setup.submitting')
               ) : (
                 <>
-                  <UserPlus className='mr-2 h-4 w-4' />
+                  <UserPlus className='me-2 h-4 w-4' />
                   {t('setup.submit')}
                 </>
               )}

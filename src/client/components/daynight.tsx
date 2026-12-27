@@ -56,7 +56,7 @@ export default function DayNightSwitch() {
             onClick={() => handleSelect(curr)}
           >
             <div className='flex'>
-              <div className='pr-2'>{getThemeIcon(curr)}</div>
+              <div className='pe-2'>{getThemeIcon(curr)}</div>
               <span className='self-center'>{t(`theme.${curr}`)}</span>
             </div>
           </DropdownMenuItem>

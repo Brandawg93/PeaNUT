@@ -83,7 +83,7 @@ export default function LineChartBase(props: Props) {
           <AccordionItem value={id} className='border-b-0!'>
             <AccordionTrigger className='cursor-pointer p-0 hover:underline'>{t(id)}</AccordionTrigger>
             <AccordionContent className='pb-0!'>
-              <ChartContainer config={config} className='mx-auto aspect-square h-96 w-full'>
+              <ChartContainer config={config} className='mx-auto aspect-square h-96 w-full' dir='ltr'>
                 <LineChart accessibilityLayer data={data}>
                   <XAxis
                     {...timeAxis}
