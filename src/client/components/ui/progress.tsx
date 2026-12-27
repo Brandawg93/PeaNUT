@@ -9,7 +9,7 @@ function Progress({ className, value, ...props }: React.ComponentProps<typeof Pr
   return (
     <ProgressPrimitive.Root
       data-slot='progress'
-      className={cn('bg-primary/20 relative h-2 w-full overflow-hidden rounded-full', className)}
+      className={cn('bg-primary/20 relative h-2 w-full overflow-hidden rounded-full rtl:-scale-x-100', className)}
       {...props}
     >
       <ProgressPrimitive.Indicator

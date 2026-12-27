@@ -66,9 +66,9 @@ export default function AddInflux({
   }
 
   return (
-    <Card className='border-border bg-card mt-1 mb-4 w-full gap-0 border pt-0 pl-6 shadow-none'>
+    <Card className='border-border bg-card mt-1 mb-4 w-full gap-0 border ps-6 pt-0 shadow-none'>
       <Toaster position='top-center' theme={theme as 'light' | 'dark' | 'system'} richColors />
-      <div className='pt-6 pr-6'>
+      <div className='pe-6 pt-6'>
         <form className='w-full'>
           <div className='mb-6'>
             <Label htmlFor='influxHost'>{t('connect.server')}</Label>

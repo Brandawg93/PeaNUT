@@ -1,0 +1,261 @@
+{
+  "noDevicesError": "لم يُعثر على أي جهاز. أضف جهازًا جديدًا من الإعدادات.",
+  "updateAvailable": "يتوفر تحديث",
+  "device": "الجهاز",
+  "manufacturer": "الشركة المصنّعة",
+  "model": "الطراز",
+  "serial": "الرقم التسلسلي",
+  "currentLoad": "الحمل الحالي",
+  "currentWattage": "القدرة الحالية",
+  "batteryCharge": "شحن البطارية",
+  "batteryRuntime": "مدة تشغيل البطارية",
+  "lastUpdated": "آخر تحديث",
+  "toggleTime": "انقر للتبديل بين تنسيق 12 و24 ساعة",
+  "docs": "وثائق واجهة API",
+  "chartHistory": {
+    "unavailable": "السجل غير متاح"
+  },
+  "voltsChart": {
+    "inputVoltage": "جهد الدخل",
+    "outputVoltage": "جهد الخرج",
+    "nominalInputVoltage": "جهد الدخل الاسمي",
+    "nominalOutputVoltage": "جهد الخرج الاسمي",
+    "nominalVoltage": "الجهد الاسمي",
+    "title": "الفولت"
+  },
+  "wattsChart": {
+    "realpower": "القدرة الفعلية",
+    "nominalRealpower": "القدرة الفعلية الاسمية"
+  },
+  "temperatureChart": {
+    "ambientTemperature": "درجة حرارة المحيط",
+    "batteryTemperature": "درجة حرارة البطارية"
+  },
+  "grid": {
+    "key": "المفتاح",
+    "value": "القيمة",
+    "filter": {
+      "placeholder": "تصفية المفاتيح",
+      "apply": "تطبيق التصفية",
+      "clear": "مسح التصفية"
+    }
+  },
+  "sidebar": {
+    "settings": "الإعدادات",
+    "disconnect": "قطع الاتصال",
+    "refresh": "تحديث",
+    "language": "اللغة",
+    "timeRange": {
+      "title": "النطاق الزمني",
+      "all": "كل البيانات",
+      "1min": "آخر دقيقة",
+      "5min": "آخر 5 دقائق",
+      "30min": "آخر 30 دقيقةً",
+      "1hour": "آخر ساعة",
+      "24hours": "آخر 24 ساعةً"
+    }
+  },
+  "settings": {
+    "title": "الإعدادات",
+    "general": "عام",
+    "generalNotice": "الإعدادات العامة للتطبيق",
+    "dateFormat": "تنسيق التاريخ",
+    "selectDateFormat": "اختر تنسيق التاريخ",
+    "timeFormat": "تنسيق الوقت",
+    "selectTimeFormat": "اختر تنسيق الوقت",
+    "temperatureUnit": "وحدة درجة الحرارة",
+    "selectTemperatureUnit": "اختر وحدة درجة الحرارة",
+    "celsius": "سيلسيوس (°C)",
+    "fahrenheit": "فهرنهايت (°F)",
+    "disableVersionCheck": "تعطيل التحقق من الإصدار",
+    "disableVersionCheckDescription": "تعطيل التحقق من التحديثات في تذييل الصفحة",
+    "manageServers": "إدارة الخوادم",
+    "influxDb": "InfluxDB",
+    "influxNotice": "يعمل هذا مع InfluxDB 2.x فقط.",
+    "influxInterval": "الفاصل الزمني لـ Influx (بالثواني)",
+    "influxReadHistory": "إظهار السجل في المخططات",
+    "influxReadHistoryDescription": "تبدأ المخططات بالقراءات المخزّنة في InfluxDB، ويحتاج رمز الوصول أيضًا إلى صلاحية القراءة من Bucket المستخدم.",
+    "addServer": "إضافة خادم",
+    "apply": "تطبيق",
+    "saved": "تم حفظ التغييرات",
+    "configExport": "استيراد/تصدير التهيئة",
+    "configExportNotice": "عدّل ملف تهيئة YAML يدويًا.",
+    "download": "تنزيل",
+    "save": "حفظ",
+    "viewConfig": "انقر لعرض التهيئة.",
+    "serversNotice": "اسم المستخدم وكلمة المرور مطلوبان للأوامر",
+    "terminal": "الطرفية",
+    "terminalNotice": "اكتب \"help\" للاطلاع على قائمة الأوامر.",
+    "selectServer": "اختر خادمًا",
+    "dashboard": "لوحة التحكم",
+    "dashboardNotice": "أعد ترتيب الأقسام وأظهرها أو أخفها.",
+    "hide": "إخفاء",
+    "show": "إظهار",
+    "section": {
+      "kpis": "المؤشرات الرئيسية",
+      "charts": "المخططات",
+      "variables": "المتغيرات",
+      "outlets": "المآخذ",
+      "clients": "العملاء"
+    },
+    "remove": "إزالة",
+    "enable": "تفعيل",
+    "disable": "تعطيل"
+  },
+  "connect": {
+    "name": "الاسم",
+    "namePlaceholder": "أدخل اسم الخادم (الاسم المستعار)",
+    "server": "عنوان الخادم",
+    "port": "المنفذ",
+    "username": "اسم المستخدم",
+    "password": "كلمة المرور",
+    "token": "رمز الوصول",
+    "org": "المؤسسة",
+    "bucket": "Bucket",
+    "connect": "اتصال",
+    "clear": "مسح",
+    "test": "اختبار",
+    "success": "تم الاتصال بنجاح",
+    "error": "تعذّر الاتصال. راجع السجلات لمزيد من المعلومات.",
+    "testing": "جارٍ اختبار الاتصال..."
+  },
+  "theme": {
+    "dark": "داكن",
+    "light": "فاتح",
+    "system": "النظام",
+    "title": "السمة"
+  },
+  "serverNotFound": "لم يُعثر على المضيف. تحقق من إعداداتك.",
+  "serverRefused": "تم رفض الاتصال. هل خادم NUT قيد التشغيل؟",
+  "selectDevice": "اختر جهازًا",
+  "loading": "جارٍ التحميل...",
+  "cancel": "إلغاء",
+  "close": "إغلاق",
+  "confirm": "تأكيد",
+  "continue": "متابعة",
+  "actions": {
+    "title": "الإجراءات",
+    "groups": {
+      "testing": "الاختبار",
+      "power": "التحكم في الطاقة",
+      "beeper": "صافرة التنبيه"
+    },
+    "testing": {
+      "title": "الاختبار",
+      "description": "اختر اختبار البطارية المراد تشغيله.",
+      "selectPlaceholder": "اختر نوع الاختبار",
+      "run": "تشغيل الاختبار"
+    },
+    "power": {
+      "title": "التحكم في الطاقة",
+      "description": "اختر إجراء للطاقة، ثم أكّد الإجراء."
+    },
+    "beeper": {
+      "title": "صافرة التنبيه",
+      "description": "فعّل صافرة التنبيه أو عطّلها، أو اكتمها مؤقتًا.",
+      "switchLabel": "تفعيل صافرة التنبيه",
+      "muteLabel": "كتم صافرة التنبيه",
+      "muteButton": "كتم"
+    },
+    "batteryTestQuick": {
+      "title": "إجراء اختبار سريع للبطارية",
+      "description": "هل تريد إجراء اختبار سريع لبطارية جهاز UPS هذا؟",
+      "successMessage": "تم بدء الاختبار السريع للبطارية",
+      "actionText": "تشغيل الاختبار السريع"
+    },
+    "batteryTestDeep": {
+      "title": "إجراء اختبار عميق للبطارية",
+      "description": "هل تريد إجراء اختبار عميق لبطارية جهاز UPS هذا؟",
+      "actionText": "تشغيل الاختبار العميق",
+      "successMessage": "تم بدء الاختبار العميق للبطارية"
+    },
+    "restart": {
+      "title": "إعادة التشغيل",
+      "description": "هل تريد إعادة تشغيل جهاز UPS هذا؟",
+      "actionText": "إعادة التشغيل",
+      "successMessage": "جارٍ إعادة التشغيل"
+    },
+    "shutdown": {
+      "title": "إيقاف التشغيل",
+      "description": "هل تريد إيقاف تشغيل جهاز UPS هذا؟",
+      "actionText": "إيقاف التشغيل",
+      "successMessage": "جارٍ إيقاف التشغيل"
+    },
+    "beeperDisable": {
+      "title": "تعطيل صافرة التنبيه",
+      "description": "هل تريد تعطيل صافرة التنبيه؟",
+      "actionText": "تعطيل صافرة التنبيه",
+      "successMessage": "تم تعطيل صافرة التنبيه"
+    },
+    "beeperEnable": {
+      "title": "تفعيل صافرة التنبيه",
+      "description": "هل تريد تفعيل صافرة التنبيه؟",
+      "actionText": "تفعيل صافرة التنبيه",
+      "successMessage": "تم تفعيل صافرة التنبيه"
+    },
+    "beeperMute": {
+      "title": "كتم صافرة التنبيه",
+      "description": "هل تريد كتم صافرة التنبيه؟",
+      "actionText": "كتم صافرة التنبيه",
+      "successMessage": "تم كتم صافرة التنبيه"
+    }
+  },
+  "voltAmpsChart": {
+    "nominalPower": "القدرة الاسمية",
+    "power": "القدرة"
+  },
+  "volts-chart": "الجهد",
+  "watts-chart": "القدرة الفعلية",
+  "volt-amps-chart": "القدرة الظاهرية",
+  "temperature-chart": "درجة الحرارة",
+  "accordion-grid": "بيانات UPS",
+  "login": {
+    "title": "يرجى تسجيل الدخول للمتابعة.",
+    "username": "اسم المستخدم",
+    "usernamePlaceholder": "أدخل اسم المستخدم",
+    "password": "كلمة المرور",
+    "passwordPlaceholder": "أدخل كلمة المرور",
+    "submit": "تسجيل الدخول"
+  },
+  "setup": {
+    "title": "مرحبًا بك في PeaNUT",
+    "description": "أنشئ حساب المسؤول الأول للبدء.",
+    "username": "اسم المستخدم",
+    "password": "كلمة المرور",
+    "passwordHint": "يجب أن تتكون من 5 أحرف على الأقل.",
+    "submit": "إنشاء حساب",
+    "submitting": "جارٍ إنشاء الحساب...",
+    "errorUserExists": "يوجد مستخدم بالفعل.",
+    "errorSaveFailed": "تعذّر حفظ المستخدم.",
+    "errorUsernameRequired": "اسم المستخدم مطلوب"
+  },
+  "logout": "تسجيل الخروج",
+  "description": "الوصف",
+  "status": "الحالة",
+  "view": "عرض",
+  "details": "التفاصيل",
+  "outlets": {
+    "title": "المآخذ",
+    "number": "المأخذ {{number}}",
+    "namedOutlet": "المأخذ {{number}} ({{name}})",
+    "status": "الحالة: {{status}}",
+    "on": "قيد التشغيل",
+    "off": "متوقف",
+    "unknown": "غير معروف",
+    "turnOn": "تشغيل",
+    "turnOff": "إيقاف التشغيل",
+    "powerCycle": "إيقاف ثم تشغيل",
+    "confirmTitle": "{{action}}: {{outlet}}؟",
+    "confirmOff": "سينقطع التيار عن {{outlet}} في {{device}} ({{server}}) حتى يُعاد تشغيله.",
+    "confirmCycle": "سينقطع التيار عن {{outlet}} في {{device}} ({{server}}) لفترة وجيزة.",
+    "sending": "جارٍ إرسال الأمر إلى {{outlet}}…",
+    "sent": "تم إرسال الأمر إلى {{outlet}}",
+    "failed": "تعذّر تنفيذ الأمر على {{outlet}}: {{error}}",
+    "refreshFailed": "تم إرسال الأمر إلى {{outlet}}. تعذّر تحديث حالة المأخذ."
+  },
+  "clients": {
+    "title": "العملاء ({{count}})",
+    "description": "الأجهزة المضيفة المسجّلة في جهاز UPS هذا على خادم NUT الخاص به، وهي عادةً upsmon على الأجهزة التي يغذّيها بالطاقة.",
+    "local": "محلي"
+  }
+}

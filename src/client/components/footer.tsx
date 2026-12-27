@@ -93,7 +93,7 @@ export default function Footer({ updated }: Props) {
         <div className='flex flex-col items-end text-right'>
           <div className='flex items-center'>
             <Link
-              className='no-underline-text text-muted-foreground ml-1'
+              className='no-underline-text text-muted-foreground ms-1'
               href='https://www.github.com/brandawg93/peanut'
               target='_blank'
               rel='noreferrer'
@@ -102,7 +102,7 @@ export default function Footer({ updated }: Props) {
               <FaGithub />
             </Link>
             <Link
-              className='no-underline-text text-muted-foreground ml-1'
+              className='no-underline-text text-muted-foreground ms-1'
               href='https://www.github.com/sponsors/brandawg93'
               target='_blank'
               rel='noreferrer'

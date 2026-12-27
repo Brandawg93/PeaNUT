@@ -70,7 +70,7 @@ export default function Kpi({ text, description, onClick }: Props) {
       >
         <div className='inline-block' ref={containerRef}>
           <div ref={spanRef} style={{ transform: `scale(${scale})` }} className='inline-block'>
-            <span>{text}</span>
+            <span dir='ltr'>{text}</span>
           </div>
         </div>
       </div>

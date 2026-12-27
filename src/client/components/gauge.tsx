@@ -141,7 +141,7 @@ export default function Gauge({ percentage, invert, title, onClick, warningAt, l
       data-testid='gauge'
     >
       <CardContent className='h-36 !px-0 !py-0'>
-        <div className='motion-safe:animate-fade'>
+        <div className='motion-safe:animate-fade' dir='ltr'>
           <ChartContainer config={chartConfig} className='mx-auto aspect-square h-full w-full max-w-[280px]'>
             <PieChart>
               <Pie

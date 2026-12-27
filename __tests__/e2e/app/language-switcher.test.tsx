@@ -17,4 +17,18 @@ test.describe('Language switcher', () => {
 
     await expect(page.getByTitle('Einstellungen').first()).toBeVisible()
   })
+
+  test('sets the document direction to right-to-left for Arabic', async ({ page }) => {
+    if (await gotoAndCheckAuth(page, '/')) return
+
+    const trigger = page.locator('[data-testid="language-trigger"]')
+    await expect(trigger).toBeAttached()
+    test.skip(!(await trigger.isVisible()), 'language trigger is hidden below the sm breakpoint')
+
+    await trigger.click()
+    await page.getByRole('menuitem', { name: 'العربية' }).click()
+
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ar')
+  })
 })
