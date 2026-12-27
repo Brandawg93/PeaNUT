@@ -66,41 +66,11 @@ export default class InfluxWriter {
     let floatFieldCount = 0
     let stringFieldCount = 0
 
-    for (const [key, variable] of Object.entries(device.vars)) {
-      const value = variable.value
-
-      if (typeof value !== 'number' && typeof value !== 'string') {
-        continue
-      }
-
-      // One point per field: InfluxDB rejects a point whole when any of its fields changes type, so a
-      // shared point would lose every reading of the sample, not just the conflicting one.
-      const point = new Point(device.name).tag('description', device.description).tag('server', device.server) // Server tag for multi-server disambiguation
-
+    for (const [key, { value }] of Object.entries(device.vars)) {
       if (typeof value === 'number') {
-        point.floatField(key, value)
-      } else {
-        point.stringField(key, value)
-      }
-
-      if (timestamp) {
-        point.timestamp(timestamp)
-      }
-
-      try {
-        this.writeApi.writePoint(point)
-        if (typeof value === 'number') {
-          floatFieldCount++
-        } else {
-          stringFieldCount++
-        }
-      } catch (e) {
-        this.debug.error('Failed to write field', {
-          device: device.name,
-          field: key,
-          error: e instanceof Error ? e.message : String(e),
-        })
-        console.error(`Failed to write field ${key} for device ${device.name}:`, e)
+        if (this.writeField(device, key, value, timestamp)) floatFieldCount++
+      } else if (typeof value === 'string') {
+        if (this.writeField(device, key, value, timestamp)) stringFieldCount++
       }
     }
 
@@ -109,6 +79,35 @@ export default class InfluxWriter {
       floatFields: floatFieldCount,
       stringFields: stringFieldCount,
     })
+  }
+
+  // One point per field: InfluxDB rejects a point whole when any of its fields changes type, so a
+  // shared point would lose every reading of the sample, not just the conflicting one.
+  private writeField(device: DEVICE, key: string, value: number | string, timestamp?: Date | number): boolean {
+    const point = new Point(device.name).tag('description', device.description).tag('server', device.server) // Server tag for multi-server disambiguation
+
+    if (typeof value === 'number') {
+      point.floatField(key, value)
+    } else {
+      point.stringField(key, value)
+    }
+
+    if (timestamp) {
+      point.timestamp(timestamp)
+    }
+
+    try {
+      this.writeApi.writePoint(point)
+      return true
+    } catch (e) {
+      this.debug.error('Failed to write field', {
+        device: device.name,
+        field: key,
+        error: e instanceof Error ? e.message : String(e),
+      })
+      console.error(`Failed to write field ${key} for device ${device.name}:`, e)
+      return false
+    }
   }
 
   async close() {
