@@ -1,5 +1,6 @@
 import React from 'react'
 import SettingsWrapper from '@/client/components/settings-wrapper'
+import { loadNotifications, saveNotifications, testNotification } from './notification-actions'
 import {
   checkSettings,
   getSettings,
@@ -24,6 +25,7 @@ export default function Settings() {
       updateServersAction={updateServers}
       testConnectionAction={testConnection}
       testInfluxConnectionAction={testInfluxConnection}
+      notificationActions={{ loadNotifications, saveNotifications, testNotification }}
     />
   )
 }
