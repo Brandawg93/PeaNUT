@@ -85,6 +85,13 @@ pnpm run build:local
 pnpm run start:local
 ```
 
+When upgrading an existing checkout from next-ws 2, the old Next.js patch can prevent the new patch from applying. If `pnpm i` fails while patching Next.js, restore the dependencies and apply the new patch with:
+
+```bash
+pnpm install --force --frozen-lockfile --ignore-scripts
+pnpm run next-ws
+```
+
 More examples can be found in the [examples](https://github.com/Brandawg93/PeaNUT/tree/main/examples) folder.
 
 ### End-to-end tests
