@@ -1,7 +1,10 @@
 import * as net from 'node:net'
 import { getToken } from 'next-auth/jwt'
-import { getSettings } from '@/app/actions'
+import { YamlSettings } from '@/server/settings'
 import { server } from '@/common/types'
+
+const settingsFile = process.env.SETTINGS_FILE || './config/settings.yml'
+import { isAuthEnabled } from '@/server/auth-config'
 
 interface NutConfig {
   host: string
@@ -9,8 +12,8 @@ interface NutConfig {
 }
 
 // Validate that the host and port are present in the configured allow-list
-async function isAllowedNutServer(host: string, port: number): Promise<boolean> {
-  const servers = await getSettings('NUT_SERVERS')
+function isAllowedNutServer(host: string, port: number): boolean {
+  const servers = new YamlSettings(settingsFile).get('NUT_SERVERS')
   if (!servers || !Array.isArray(servers)) return false
   return servers.some(
     (s: server) =>
@@ -32,7 +35,7 @@ export async function UPGRADE(
   _server: import('ws').WebSocketServer,
   request: import('next/server').NextRequest
 ) {
-  if (process.env.WEB_USERNAME && process.env.WEB_PASSWORD) {
+  if (isAuthEnabled()) {
     const forwardedProto = request.headers.get('x-forwarded-proto')
     const normalizedForwardedProto = (forwardedProto ?? '').split(',')[0].trim().toLowerCase()
     const secureCookie = normalizedForwardedProto === 'https' || request.nextUrl.protocol === 'https:'
@@ -61,7 +64,7 @@ export async function UPGRADE(
   }
 
   // Validate that the connection is to an allowed server (SSRF protection)
-  const isAllowed = await isAllowedNutServer(nutConfig.host, nutConfig.port)
+  const isAllowed = isAllowedNutServer(nutConfig.host, nutConfig.port)
   if (!isAllowed) {
     console.error('Attempted connection to non-allowed server:', nutConfig)
     client.send(JSON.stringify({ type: 'error', message: 'Connection to this server is not allowed' }))

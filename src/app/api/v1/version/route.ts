@@ -16,7 +16,7 @@ import { getNutInstances } from '@/app/api/utils'
  */
 
 export async function GET(_request: NextRequest) {
-  const nuts = await getNutInstances()
+  const nuts = getNutInstances()
 
   const versionPromises = nuts.map((nut) => nut.getVersion())
   const versions = await Promise.all(versionPromises)

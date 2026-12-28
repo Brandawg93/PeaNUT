@@ -60,7 +60,7 @@ async function mapWithConcurrency<T, R>(
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export async function GET(request: NextRequest) {
-  const nutInstances = await getNutInstances()
+  const nutInstances = getNutInstances()
 
   const perInstanceMetrics = await Promise.allSettled(
     nutInstances.map(async (nut) => {

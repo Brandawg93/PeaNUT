@@ -21,15 +21,19 @@ import {
   getDevice,
   authenticate,
 } from '@/app/actions'
+import { getClientNames } from '@/server/client-names'
 import { YamlSettings, SettingsType } from '@/server/settings'
 import PromiseSocket from '@/server/promise-socket'
 import InfluxWriter, { InfluxReader } from '@/server/influxdb'
-import { signIn } from '@/auth'
+import { auth, signIn } from '@/auth'
 import { TEST_USERNAME, TEST_PASSWORD, TEST_HOSTNAME, TEST_PORT } from '../../utils/test-constants'
 import { AuthError } from 'next-auth'
 
 globalThis.TextDecoder = TextDecoder as any
 globalThis.fetch = jest.fn(() => Promise.resolve({})) as jest.Mock
+
+// No real reverse DNS lookups in unit tests
+jest.mock('@/server/client-names', () => ({ getClientNames: jest.fn(async () => ({})) }))
 
 // Mock auth
 jest.mock('@/auth', () => ({
@@ -58,6 +62,7 @@ const result: Array<DEVICE> = [
 ]
 
 beforeAll(() => {
+  ;(auth as jest.Mock).mockResolvedValue({ user: { name: TEST_USERNAME } })
   jest
     .spyOn(Nut.prototype, 'getDevices')
     .mockResolvedValue([
@@ -66,6 +71,7 @@ beforeAll(() => {
   jest.spyOn(Nut.prototype, 'getData').mockResolvedValue(vars)
   jest.spyOn(Nut.prototype, 'getRWVars').mockResolvedValue(['battery.charge'])
   jest.spyOn(Nut.prototype, 'getCommands').mockResolvedValue([])
+  jest.spyOn(Nut.prototype, 'getClients').mockResolvedValue([])
   jest.spyOn(Nut.prototype, 'getVarDescription').mockResolvedValue('test')
   jest.spyOn(Nut.prototype, 'setVar').mockResolvedValue()
   jest.spyOn(Nut.prototype, 'checkCredentials').mockResolvedValue()
@@ -299,6 +305,7 @@ describe('actions', () => {
       rwVars: ['battery.charge'],
       description: 'bar',
       clients: [],
+      clientNames: {},
       commands: [],
     })
     expect(deviceData.updated).toBeInstanceOf(Date)
@@ -453,6 +460,23 @@ describe('actions', () => {
       expect(deviceData.device?.rwVars).toEqual(['battery.charge'])
     })
 
+    it('getDevice returns the clients logged in to the UPS, with their cached host names', async () => {
+      ;(Nut.prototype.getClients as jest.Mock).mockResolvedValueOnce(['192.168.1.2', '::1'])
+      ;(getClientNames as jest.Mock).mockResolvedValueOnce({ '192.168.1.2': 'nas.example.lan' })
+      const deviceData = await getDevice('foo')
+      expect(Nut.prototype.getClients).toHaveBeenCalledWith('foo')
+      expect(getClientNames).toHaveBeenCalledWith(['192.168.1.2', '::1'])
+      expect(deviceData.device?.clients).toEqual(['192.168.1.2', '::1'])
+      expect(deviceData.device?.clientNames).toEqual({ '192.168.1.2': 'nas.example.lan' })
+    })
+
+    it('getDevice degrades to [] clients when the clients lookup fails', async () => {
+      ;(Nut.prototype.getClients as jest.Mock).mockRejectedValueOnce(new Error('ERR UNKNOWN-COMMAND\n'))
+      const deviceData = await getDevice('foo')
+      expect(deviceData.device?.clients).toEqual([])
+      expect(deviceData.device?.description).toBe('bar')
+    })
+
     it('getDevice degrades to empty description when the description lookup fails (#470)', async () => {
       ;(Nut.prototype.getDescription as jest.Mock).mockRejectedValueOnce(new Error('ERR INVALID-ARGUMENT\n'))
       const deviceData = await getDevice('foo')
@@ -473,6 +497,7 @@ describe('actions', () => {
         rwVars: [],
         description: '',
         clients: [],
+        clientNames: {},
         commands: [],
       })
     })
@@ -527,6 +552,19 @@ describe('actions', () => {
 
       const result = await authenticate(undefined, formData)
       expect(result).toBe('Something went wrong.')
+    })
+  })
+
+  describe('authentication enforcement', () => {
+    it('rejects unauthenticated calls to privileged actions', async () => {
+      ;(auth as jest.Mock).mockResolvedValueOnce(null)
+      await expect(exportSettings()).rejects.toThrow('Unauthorized')
+      ;(auth as jest.Mock).mockResolvedValueOnce(null)
+      await expect(runCommand('foo', 'load.off')).rejects.toThrow('Unauthorized')
+      ;(auth as jest.Mock).mockResolvedValueOnce(null)
+      await expect(testInfluxConnection('http://127.0.0.1:8086', 'tok', 'org', 'bucket')).rejects.toThrow(
+        'Unauthorized'
+      )
     })
   })
 })

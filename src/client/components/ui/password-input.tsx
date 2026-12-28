@@ -21,7 +21,7 @@ export default function PasswordInput({
     <div className='flex'>
       <Input
         type={showPassword ? 'text' : 'password'}
-        className={`border-border-card bg-background! z-10 mt-1 rounded-r-none border-r-0 px-3 py-2 focus:rounded focus:border-r ${className}`}
+        className={`border-border-card bg-background! z-10 mt-1 rounded-e-none border-e-0 px-3 py-2 focus:rounded focus:border-e ${className}`}
         data-testid={dataTestId}
         {...props}
       />
@@ -29,7 +29,7 @@ export default function PasswordInput({
         size='icon'
         data-testid={buttonTestId}
         onClick={toggleShowPassword}
-        className='border-border-card bg-background relative mt-1 cursor-pointer overflow-hidden rounded-l-none border border-l-0 p-0'
+        className='border-border-card bg-background relative mt-1 cursor-pointer overflow-hidden rounded-s-none border border-s-0 p-0'
         variant='ghost'
         type='button'
       >

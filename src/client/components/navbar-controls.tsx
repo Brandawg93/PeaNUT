@@ -41,7 +41,7 @@ export default function NavBarControls(props: Props) {
   }, [refreshInterval, onRefetch])
 
   return (
-    <div className='flex items-center justify-between space-x-2 pl-2 sm:justify-end'>
+    <div className='flex items-center justify-between space-x-2 ps-2 sm:justify-end'>
       <div className='flex items-center space-x-2'>
         <TimeTruncation disabled={disableRefresh} />
         <div>

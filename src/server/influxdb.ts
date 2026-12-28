@@ -16,11 +16,15 @@ export default class InfluxWriter {
   private readonly writeApi: ReturnType<InfluxDB['getWriteApi']>
   private readonly url: string
   private readonly token: string
+  private readonly org: string
+  private readonly bucket: string
   private readonly debug: ReturnType<typeof createDebugLogger>
 
   constructor(url: string, token: string, org: string, bucket: string) {
     this.url = url
     this.token = token
+    this.org = org
+    this.bucket = bucket
     this.debug = createDebugLogger('INFLUXDB')
     this.writeApi = new InfluxDB({ url, token }).getWriteApi(org, bucket, 's')
     this.debug.info('InfluxWriter initialized', { url, org, bucket })
@@ -32,6 +36,14 @@ export default class InfluxWriter {
     const ping = new PingAPI(influx)
     try {
       const result = await ping.getPing()
+      // The ping doesn't use the token. An empty write checks the token, the org and the bucket, and stores
+      // nothing: InfluxDB answers 401 (wrong token), 403 (can't write), 404 (no such org or bucket) or 204.
+      // WriteApi sends nothing when there is nothing to write, so this goes through the client's transport.
+      const query = new URLSearchParams({ org: this.org, bucket: this.bucket, precision: 's' })
+      await influx.transport.request(`/api/v2/write?${query}`, '', {
+        method: 'POST',
+        headers: { 'content-type': 'text/plain; charset=utf-8' },
+      })
       this.debug.info('InfluxDB connection test successful')
       return result
     } catch (error) {
@@ -54,22 +66,30 @@ export default class InfluxWriter {
     let floatFieldCount = 0
     let stringFieldCount = 0
 
-    const point = new Point(device.name).tag('description', device.description).tag('server', device.server) // Server tag for multi-server disambiguation
-
-    for (const [key, variable] of Object.entries(device.vars)) {
-      const value = variable.value
-
+    for (const [key, { value }] of Object.entries(device.vars)) {
       if (typeof value === 'number') {
-        point.floatField(key, value)
-        floatFieldCount++
+        if (this.writeField(device, key, value, timestamp)) floatFieldCount++
       } else if (typeof value === 'string') {
-        point.stringField(key, value)
-        stringFieldCount++
+        if (this.writeField(device, key, value, timestamp)) stringFieldCount++
       }
     }
 
-    if (floatFieldCount === 0 && stringFieldCount === 0) {
-      return
+    this.debug.debug('Device data write completed', {
+      device: device.name,
+      floatFields: floatFieldCount,
+      stringFields: stringFieldCount,
+    })
+  }
+
+  // One point per field: InfluxDB rejects a point whole when any of its fields changes type, so a
+  // shared point would lose every reading of the sample, not just the conflicting one.
+  private writeField(device: DEVICE, key: string, value: number | string, timestamp?: Date | number): boolean {
+    const point = new Point(device.name).tag('description', device.description).tag('server', device.server) // Server tag for multi-server disambiguation
+
+    if (typeof value === 'number') {
+      point.floatField(key, value)
+    } else {
+      point.stringField(key, value)
     }
 
     if (timestamp) {
@@ -78,19 +98,16 @@ export default class InfluxWriter {
 
     try {
       this.writeApi.writePoint(point)
+      return true
     } catch (e) {
-      this.debug.error('Failed to write point', {
+      this.debug.error('Failed to write field', {
         device: device.name,
+        field: key,
         error: e instanceof Error ? e.message : String(e),
       })
-      console.error(`Failed to write point for device ${device.name}:`, e)
+      console.error(`Failed to write field ${key} for device ${device.name}:`, e)
+      return false
     }
-
-    this.debug.debug('Device data write completed', {
-      device: device.name,
-      floatFields: floatFieldCount,
-      stringFields: stringFieldCount,
-    })
   }
 
   async close() {

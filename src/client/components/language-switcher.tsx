@@ -22,6 +22,7 @@ const languages = [
   { value: 'id', label: 'Bahasa Indonesia', flag: '🇮🇩' },
   { value: 'ja', label: '日本語', flag: '🇯🇵' },
   { value: 'ru', label: 'Русский', flag: '🇷🇺' },
+  { value: 'ar', label: 'العربية', flag: '🇸🇦' },
 ]
 
 export default function LanguageSwitcher() {

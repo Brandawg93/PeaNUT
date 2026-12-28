@@ -23,7 +23,7 @@ import { getNutInstances } from '@/app/api/utils'
  */
 
 export async function GET(request: NextRequest) {
-  const nutInstances = await getNutInstances()
+  const nutInstances = getNutInstances()
   const deviceData: Array<Record<string, string | number>> = []
 
   const includeMeta = request.nextUrl.searchParams.get('meta') === 'true'

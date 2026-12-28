@@ -49,7 +49,7 @@ export default function LoginForm() {
           <input type='hidden' name='redirectTo' value={callbackUrl} />
           <div className='flex flex-row justify-end'>
             <Button className='font-bold shadow-none' aria-disabled={isPending} data-testid='login-button'>
-              {t('login.submit')} <HiArrowRight className='ml-2 h-5 w-5' />
+              {t('login.submit')} <HiArrowRight className='ms-2 h-5 w-5 rtl:-scale-x-100' />
             </Button>
           </div>
           <div className='flex h-8 items-end space-x-1' aria-live='polite' aria-atomic='true'>

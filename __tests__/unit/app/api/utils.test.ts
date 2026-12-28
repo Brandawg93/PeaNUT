@@ -1,6 +1,6 @@
 import { Nut } from '@/server/nut'
 import { TEST_USERNAME, TEST_PASSWORD, TEST_HOSTNAME, TEST_PORT } from '../../../utils/test-constants'
-import { getSettings } from '@/app/actions'
+import { YamlSettings } from '@/server/settings'
 import { getRouteMatcher } from 'next/dist/shared/lib/router/utils/route-matcher'
 import { getRouteRegex } from 'next/dist/shared/lib/router/utils/route-regex'
 import {
@@ -27,8 +27,8 @@ jest.mock('next/server', () => ({
 }))
 
 // Mock dependencies
-jest.mock('@/app/actions', () => ({
-  getSettings: jest.fn(),
+jest.mock('@/server/settings', () => ({
+  YamlSettings: jest.fn(),
 }))
 
 jest.mock('@/lib/utils', () => ({
@@ -45,7 +45,8 @@ jest.mock('@/lib/utils', () => ({
 
 jest.mock('@/server/nut')
 
-const mockGetSettings = getSettings as jest.MockedFunction<typeof getSettings>
+const mockSettingsGet = jest.fn()
+const MockYamlSettings = YamlSettings as jest.MockedClass<typeof YamlSettings>
 
 // Test utilities and common mocks
 const createMockServer = (
@@ -78,7 +79,8 @@ const setupNutMock = (mockNut: Nut) => {
 }
 
 const setupServerSettings = (servers: any[] = [createMockServer()]) => {
-  mockGetSettings.mockResolvedValue(servers)
+  mockSettingsGet.mockReturnValue(servers)
+  MockYamlSettings.mockImplementation(() => ({ get: mockSettingsGet }) as unknown as YamlSettings)
 }
 
 const testErrorResponse = (response: any, expectedStatus: number, expectedMessage: string | object) => {
@@ -102,7 +104,7 @@ describe('API Utils', () => {
 
       const result = await getNutInstances()
 
-      expect(mockGetSettings).toHaveBeenCalledWith('NUT_SERVERS')
+      expect(mockSettingsGet).toHaveBeenCalledWith('NUT_SERVERS')
       expect(result).toHaveLength(2)
       expect(result[0]).toBeInstanceOf(Nut)
       expect(result[1]).toBeInstanceOf(Nut)

@@ -56,8 +56,8 @@ export const InfluxSkeleton = () => (
       <div className='mb-4'>
         <Skeleton className='h-4 w-96' />
       </div>
-      <Card className='border-border bg-card mt-1 mb-4 w-full gap-0 border pt-0 pl-6 shadow-none'>
-        <div className='space-y-6 pt-6 pr-6'>
+      <Card className='border-border bg-card mt-1 mb-4 w-full gap-0 border ps-6 pt-0 shadow-none'>
+        <div className='space-y-6 pe-6 pt-6'>
           <div>
             <Skeleton className='mb-2 h-4 w-16' />
             <Skeleton className='h-10 w-full' />

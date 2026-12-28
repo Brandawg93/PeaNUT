@@ -96,6 +96,7 @@ export default function SettingsWrapper({
     { key: 'CHARTS', enabled: true },
     { key: 'VARIABLES', enabled: true },
     { key: 'OUTLETS', enabled: true },
+    { key: 'CLIENTS', enabled: true },
   ])
   const [connected, setConnected] = useState(false)
   const lng = useContext<string>(LanguageContext)
@@ -320,7 +321,7 @@ export default function SettingsWrapper({
           {isMobile ? '⋮' : '⋮⋮'}
         </button>
         <span className='flex-1 truncate'>{label}</span>
-        <Switch className='ml-auto' checked={enabled} onCheckedChange={onChange} aria-label={label} />
+        <Switch className='ms-auto' checked={enabled} onCheckedChange={onChange} aria-label={label} />
       </div>
     )
   }
@@ -349,7 +350,7 @@ export default function SettingsWrapper({
                   className='data-[state=active]:bg-background! w-full cursor-pointer justify-start'
                 >
                   <div>
-                    <div className='mr-4'>
+                    <div className='me-4'>
                       <Icon className='size-6!' />
                     </div>
                     <span>{label}</span>
@@ -549,7 +550,7 @@ export default function SettingsWrapper({
                         href='https://networkupstools.org/docs/developer-guide.chunked/net-protocol.html'
                         target='_blank'
                         rel='noreferrer'
-                        className='ml-2 inline-block'
+                        className='ms-2 inline-block'
                       >
                         <LuCircleHelp className='size-4' />
                       </a>
@@ -632,8 +633,12 @@ export default function SettingsWrapper({
                             <SelectValue placeholder={t('settings.selectTimeFormat')} />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value='12-hour'>12-hour</SelectItem>
-                            <SelectItem value='24-hour'>24-hour</SelectItem>
+                            <SelectItem value='12-hour'>
+                              <span dir='ltr'>12-hour</span>
+                            </SelectItem>
+                            <SelectItem value='24-hour'>
+                              <span dir='ltr'>24-hour</span>
+                            </SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
@@ -660,7 +665,7 @@ export default function SettingsWrapper({
                             onCheckedChange={setDisableVersionCheck}
                             aria-label={t('settings.disableVersionCheck')}
                           />
-                          <span className='text-muted-foreground ml-2 text-sm'>
+                          <span className='text-muted-foreground ms-2 text-sm'>
                             {t('settings.disableVersionCheckDescription')}
                           </span>
                         </div>

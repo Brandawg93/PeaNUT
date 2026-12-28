@@ -38,7 +38,7 @@ export default function TimeTruncation(props: Props) {
       <Button
         variant='secondary'
         title={t('sidebar.timeRange.title')}
-        className='border-border-card pointer-events-none rounded-r-none border border-r-0 px-3 shadow-none disabled:opacity-100'
+        className='border-border-card pointer-events-none rounded-e-none border border-e-0 px-3 shadow-none disabled:opacity-100'
         disabled={true}
       >
         <HiOutlineClock className='size-4! stroke-2' />
@@ -47,7 +47,7 @@ export default function TimeTruncation(props: Props) {
         <DropdownMenuTrigger asChild>
           <Button
             variant='secondary'
-            className='border-border-card cursor-pointer rounded-l-none border px-3 shadow-none'
+            className='border-border-card cursor-pointer rounded-s-none border px-3 shadow-none'
             disabled={disabled}
           >
             <HiOutlineChevronDown

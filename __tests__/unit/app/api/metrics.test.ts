@@ -44,7 +44,7 @@ describe('GET /api/v1/metrics', () => {
     async (operation) => {
       const healthy = mockServer('healthy', 'ups-a', 97)
       const other = mockServer('other', 'ups-b', 42)
-      jest.mocked(getNutInstances).mockResolvedValue([other.nut, healthy.nut])
+      jest.mocked(getNutInstances).mockReturnValue([other.nut, healthy.nut])
       const healthySample = 'ups_battery_charge{ups="ups-a",server="healthy:3493"} 97'
       const otherSample = 'ups_battery_charge{ups="ups-b",server="other:3493"} 42'
 
@@ -68,7 +68,7 @@ describe('GET /api/v1/metrics', () => {
     const server = mockServer('healthy', 'ups-a', 97)
     server.getDevices.mockResolvedValue([mockDevice('ups-b'), mockDevice('ups-a')])
     server.getData.mockRejectedValueOnce(new Error('Device connection lost'))
-    jest.mocked(getNutInstances).mockResolvedValue([server.nut])
+    jest.mocked(getNutInstances).mockReturnValue([server.nut])
 
     const response = await GET(request)
     expect(response.status).toBe(200)
@@ -85,7 +85,7 @@ describe('GET /api/v1/metrics', () => {
       } else {
         server.getData.mockResolvedValue({ 'ups.status': { value: upsStatus.DEVICE_UNREACHABLE } })
       }
-      jest.mocked(getNutInstances).mockResolvedValue([server.nut])
+      jest.mocked(getNutInstances).mockReturnValue([server.nut])
 
       await expect(GET(request)).rejects.toThrow('Failed to collect metrics from any NUT server')
       expect(server.getData).toHaveBeenCalledWith('ups-a')
@@ -96,7 +96,7 @@ describe('GET /api/v1/metrics', () => {
   it('returns an empty successful scrape when a device responds with only nonnumeric data', async () => {
     const server = mockServer('server', 'ups-a', 97)
     server.getData.mockResolvedValue({ 'ups.status': { value: 'OL' } })
-    jest.mocked(getNutInstances).mockResolvedValue([server.nut])
+    jest.mocked(getNutInstances).mockReturnValue([server.nut])
 
     const response = await GET(request)
     expect(response.status).toBe(200)
@@ -108,7 +108,7 @@ describe('GET /api/v1/metrics', () => {
     const second = mockServer('second', 'ups-b', 42)
     first.getDevices.mockRejectedValue(new Error('Connection refused'))
     second.getDevices.mockRejectedValue(new Error('Connection refused'))
-    jest.mocked(getNutInstances).mockResolvedValue([first.nut, second.nut])
+    jest.mocked(getNutInstances).mockReturnValue([first.nut, second.nut])
 
     await expect(GET(request)).rejects.toThrow('Failed to collect metrics from any NUT server')
   })
