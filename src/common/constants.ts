@@ -137,4 +137,5 @@ export const CHART_FIELDS = [
   'ups.power',
   'ambient.temperature',
   'battery.temperature',
+  'ups.temperature',
 ] as const
