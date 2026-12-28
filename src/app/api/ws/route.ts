@@ -1,7 +1,9 @@
 import * as net from 'node:net'
 import { getToken } from 'next-auth/jwt'
-import { getSettings } from '@/app/actions'
+import { YamlSettings } from '@/server/settings'
 import { server } from '@/common/types'
+
+const settingsFile = process.env.SETTINGS_FILE || './config/settings.yml'
 import { isAuthEnabled } from '@/server/auth-config'
 
 interface NutConfig {
@@ -11,7 +13,7 @@ interface NutConfig {
 
 // Validate that the host and port are present in the configured allow-list
 async function isAllowedNutServer(host: string, port: number): Promise<boolean> {
-  const servers = await getSettings('NUT_SERVERS')
+  const servers = new YamlSettings(settingsFile).get('NUT_SERVERS')
   if (!servers || !Array.isArray(servers)) return false
   return servers.some(
     (s: server) =>

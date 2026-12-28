@@ -1,11 +1,13 @@
 import { Nut } from '@/server/nut'
-import { getSettings } from '@/app/actions'
+import { YamlSettings } from '@/server/settings'
 import { parseDeviceId } from '@/lib/utils'
 import { server } from '@/common/types'
 import { NextResponse } from 'next/server'
 
+const settingsFile = process.env.SETTINGS_FILE || './config/settings.yml'
+
 export const getNutInstances = async (): Promise<Array<Nut>> => {
-  const NUT_SERVERS = await getSettings('NUT_SERVERS')
+  const NUT_SERVERS = new YamlSettings(settingsFile).get('NUT_SERVERS')
   const enabled = NUT_SERVERS.filter((s: server) => !s.DISABLED)
   return enabled.map((server: server) => new Nut(server.HOST, server.PORT, server.USERNAME, server.PASSWORD))
 }

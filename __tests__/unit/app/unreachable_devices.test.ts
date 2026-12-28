@@ -3,6 +3,12 @@ import { getDevices } from '@/app/actions'
 import { YamlSettings, SettingsType } from '@/server/settings'
 import { upsStatus, parseUpsStatus } from '@/common/constants'
 
+jest.mock('@/auth', () => ({
+  signIn: jest.fn(),
+  signOut: jest.fn(),
+  auth: jest.fn(async () => ({ user: { name: 'test' } })),
+}))
+
 // Mock Nut
 jest.mock('@/server/nut')
 // Mock Settings
