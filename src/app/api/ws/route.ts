@@ -12,7 +12,7 @@ interface NutConfig {
 }
 
 // Validate that the host and port are present in the configured allow-list
-async function isAllowedNutServer(host: string, port: number): Promise<boolean> {
+function isAllowedNutServer(host: string, port: number): boolean {
   const servers = new YamlSettings(settingsFile).get('NUT_SERVERS')
   if (!servers || !Array.isArray(servers)) return false
   return servers.some(

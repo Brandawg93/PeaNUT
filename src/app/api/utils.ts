@@ -6,7 +6,7 @@ import { NextResponse } from 'next/server'
 
 const settingsFile = process.env.SETTINGS_FILE || './config/settings.yml'
 
-export const getNutInstances = async (): Promise<Array<Nut>> => {
+export const getNutInstances = (): Array<Nut> => {
   const NUT_SERVERS = new YamlSettings(settingsFile).get('NUT_SERVERS')
   const enabled = NUT_SERVERS.filter((s: server) => !s.DISABLED)
   return enabled.map((server: server) => new Nut(server.HOST, server.PORT, server.USERNAME, server.PASSWORD))
