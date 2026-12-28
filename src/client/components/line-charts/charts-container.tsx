@@ -7,6 +7,7 @@ import VoltsChart from '@/client/components/line-charts/volts-chart'
 import WattsChart from '@/client/components/line-charts/watts-chart'
 import VoltAmpsChart from '@/client/components/line-charts/volt-amps-chart'
 import TemperatureChart from '@/client/components/line-charts/temperature-chart'
+import { getUpsMetrics } from '@/lib/ups-metrics'
 
 type Props = Readonly<{
   vars: VARS
@@ -16,6 +17,8 @@ type Props = Readonly<{
 }>
 
 export default function ChartsContainer({ vars, data, getChartHistoryAction }: Props) {
+  const { realpower, realpowerNominal } = getUpsMetrics(vars)
+
   const voltageWrapper = useMemo(
     () =>
       vars['input.voltage'] ? (
@@ -57,19 +60,19 @@ export default function ChartsContainer({ vars, data, getChartHistoryAction }: P
 
   const wattsWrapper = useMemo(
     () =>
-      vars['ups.realpower'] ? (
+      realpower !== undefined ? (
         <div className='mb-4'>
           <WattsChart
             id={data.device.id}
-            realpower={+vars['ups.realpower'].value}
-            realpowerNominal={+vars['ups.realpower.nominal']?.value}
+            realpower={realpower}
+            realpowerNominal={realpowerNominal}
             updated={data.updated}
           />
         </div>
       ) : (
         <></>
       ),
-    [vars, data.updated, data.device.id]
+    [realpower, realpowerNominal, data.updated, data.device.id]
   )
 
   const voltAmpsWrapper = useMemo(
