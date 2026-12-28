@@ -1,0 +1,250 @@
+{
+  "noDevicesError": "Устройства не найдены. Добавьте устройство в настройках.",
+  "updateAvailable": "Доступно обновление",
+  "device": "Устройство",
+  "manufacturer": "Производитель",
+  "model": "Модель",
+  "serial": "Серийный номер",
+  "currentLoad": "Нагрузка",
+  "currentWattage": "Активная мощность",
+  "batteryCharge": "Заряд батареи",
+  "batteryRuntime": "Время автономной работы",
+  "lastUpdated": "Обновлено",
+  "toggleTime": "Переключить формат времени (12 или 24 часа)",
+  "docs": "Документация API",
+  "voltsChart": {
+    "inputVoltage": "Входное напряжение",
+    "outputVoltage": "Выходное напряжение",
+    "nominalInputVoltage": "Номинальное входное напряжение",
+    "nominalOutputVoltage": "Номинальное выходное напряжение",
+    "nominalVoltage": "Номинальное напряжение",
+    "title": "Напряжение, В"
+  },
+  "wattsChart": {
+    "realpower": "Активная мощность",
+    "nominalRealpower": "Номинальная активная мощность"
+  },
+  "temperatureChart": {
+    "ambientTemperature": "Температура воздуха",
+    "batteryTemperature": "Температура батареи"
+  },
+  "grid": {
+    "key": "Параметр",
+    "value": "Значение",
+    "filter": {
+      "placeholder": "Поиск по имени параметра",
+      "apply": "Применить фильтр",
+      "clear": "Сбросить фильтр"
+    }
+  },
+  "sidebar": {
+    "settings": "Настройки",
+    "disconnect": "Отключиться",
+    "refresh": "Обновить",
+    "language": "Язык",
+    "timeRange": {
+      "title": "Период",
+      "all": "За всё время",
+      "1min": "За минуту",
+      "5min": "За 5 минут",
+      "30min": "За 30 минут",
+      "1hour": "За час",
+      "24hours": "За сутки"
+    }
+  },
+  "settings": {
+    "title": "Настройки",
+    "general": "Общие",
+    "generalNotice": "Общие настройки приложения",
+    "dateFormat": "Формат даты",
+    "selectDateFormat": "Выберите формат даты",
+    "timeFormat": "Формат времени",
+    "selectTimeFormat": "Выберите формат времени",
+    "temperatureUnit": "Единица измерения температуры",
+    "selectTemperatureUnit": "Выберите единицу измерения температуры",
+    "celsius": "Градусы Цельсия (°C)",
+    "fahrenheit": "Градусы Фаренгейта (°F)",
+    "disableVersionCheck": "Не проверять обновления",
+    "disableVersionCheckDescription": "При отключённой проверке внизу страницы не появятся уведомления о новых версиях.",
+    "manageServers": "Управление серверами",
+    "influxDb": "InfluxDB",
+    "influxNotice": "Поддерживается только InfluxDB 2.x",
+    "influxInterval": "Интервал записи в InfluxDB (с)",
+    "addServer": "Добавить сервер",
+    "apply": "Применить",
+    "saved": "Изменения сохранены",
+    "configExport": "Импорт и экспорт настроек",
+    "configExportNotice": "Здесь можно вручную изменить файл настроек YAML.",
+    "download": "Скачать",
+    "save": "Сохранить",
+    "viewConfig": "Нажмите, чтобы посмотреть настройки.",
+    "serversNotice": "Для выполнения команд нужны логин и пароль сервера NUT.",
+    "terminal": "Терминал",
+    "terminalNotice": "Введите команду help, чтобы увидеть список команд.",
+    "selectServer": "Выберите сервер",
+    "dashboard": "Панель ИБП",
+    "dashboardNotice": "Выберите, какие разделы показывать и в каком порядке.",
+    "hide": "Скрыть",
+    "show": "Показать",
+    "section": {
+      "kpis": "Основные показатели",
+      "charts": "Графики",
+      "variables": "Параметры",
+      "outlets": "Розетки"
+    },
+    "remove": "Удалить",
+    "enable": "Включить",
+    "disable": "Отключить"
+  },
+  "connect": {
+    "name": "Название",
+    "namePlaceholder": "Введите удобное название сервера",
+    "server": "Адрес сервера",
+    "port": "Порт",
+    "username": "Логин",
+    "password": "Пароль",
+    "token": "Токен",
+    "org": "Организация",
+    "bucket": "Бакет",
+    "connect": "Подключиться",
+    "clear": "Очистить",
+    "test": "Проверить",
+    "success": "Подключение установлено",
+    "error": "Не удалось подключиться. Подробности см. в журнале.",
+    "testing": "Проверяем подключение…"
+  },
+  "theme": {
+    "dark": "Тёмная",
+    "light": "Светлая",
+    "system": "Как в системе",
+    "title": "Тема"
+  },
+  "serverNotFound": "Сервер не найден. Проверьте настройки.",
+  "serverRefused": "Соединение отклонено. Проверьте, запущен ли сервер NUT.",
+  "selectDevice": "Выберите устройство",
+  "loading": "Загрузка…",
+  "cancel": "Отмена",
+  "close": "Закрыть",
+  "confirm": "Подтвердить",
+  "continue": "Продолжить",
+  "actions": {
+    "title": "Действия",
+    "groups": {
+      "testing": "Проверка батареи",
+      "power": "Управление питанием",
+      "beeper": "Звуковой сигнал"
+    },
+    "testing": {
+      "title": "Проверка батареи",
+      "description": "Выберите тип проверки батареи.",
+      "selectPlaceholder": "Выберите тип проверки",
+      "run": "Запустить проверку"
+    },
+    "power": {
+      "title": "Управление питанием",
+      "description": "Выберите действие и подтвердите его."
+    },
+    "beeper": {
+      "title": "Звуковой сигнал",
+      "description": "Сигнал можно включить, отключить или временно заглушить.",
+      "switchLabel": "Включить звуковой сигнал",
+      "muteLabel": "Временно заглушить сигнал",
+      "muteButton": "Заглушить"
+    },
+    "batteryTestQuick": {
+      "title": "Быстрая проверка батареи",
+      "description": "Запустить быструю проверку батареи ИБП?",
+      "successMessage": "Быстрая проверка батареи началась",
+      "actionText": "Запустить быструю проверку"
+    },
+    "batteryTestDeep": {
+      "title": "Глубокая проверка батареи",
+      "description": "Запустить глубокую проверку батареи ИБП?",
+      "actionText": "Запустить глубокую проверку",
+      "successMessage": "Глубокая проверка батареи началась"
+    },
+    "restart": {
+      "title": "Перезапуск ИБП",
+      "description": "Перезапустить ИБП?",
+      "actionText": "Перезапустить ИБП",
+      "successMessage": "ИБП перезапускается"
+    },
+    "shutdown": {
+      "title": "Выключение ИБП",
+      "description": "Выключить ИБП?",
+      "actionText": "Выключить ИБП",
+      "successMessage": "ИБП выключается"
+    },
+    "beeperDisable": {
+      "title": "Отключение сигнала",
+      "description": "Отключить звуковой сигнал ИБП?",
+      "actionText": "Отключить сигнал",
+      "successMessage": "Звуковой сигнал отключён"
+    },
+    "beeperEnable": {
+      "title": "Включение сигнала",
+      "description": "Включить звуковой сигнал ИБП?",
+      "actionText": "Включить сигнал",
+      "successMessage": "Звуковой сигнал включён"
+    },
+    "beeperMute": {
+      "title": "Временное отключение сигнала",
+      "description": "Временно заглушить звуковой сигнал ИБП?",
+      "actionText": "Заглушить сигнал",
+      "successMessage": "Звуковой сигнал временно заглушён"
+    }
+  },
+  "voltAmpsChart": {
+    "nominalPower": "Номинальная полная мощность",
+    "power": "Полная мощность"
+  },
+  "volts-chart": "Напряжение",
+  "watts-chart": "Активная мощность",
+  "volt-amps-chart": "Полная мощность",
+  "temperature-chart": "Температура",
+  "accordion-grid": "Данные ИБП",
+  "login": {
+    "title": "Войдите, чтобы продолжить",
+    "username": "Логин",
+    "usernamePlaceholder": "Введите логин",
+    "password": "Пароль",
+    "passwordPlaceholder": "Введите пароль",
+    "submit": "Войти"
+  },
+  "setup": {
+    "title": "Добро пожаловать в PeaNUT",
+    "description": "Для начала создайте учётную запись администратора.",
+    "username": "Логин",
+    "password": "Пароль",
+    "passwordHint": "Не менее 5 символов.",
+    "submit": "Создать учётную запись",
+    "submitting": "Создаём учётную запись…",
+    "errorUserExists": "Учётная запись уже существует.",
+    "errorSaveFailed": "Не удалось сохранить учётную запись.",
+    "errorUsernameRequired": "Введите логин"
+  },
+  "logout": "Выйти",
+  "description": "Описание",
+  "status": "Состояние",
+  "view": "Просмотр",
+  "details": "Подробнее",
+  "outlets": {
+    "title": "Розетки",
+    "number": "Розетка {{number}}",
+    "namedOutlet": "Розетка {{number}} ({{name}})",
+    "status": "Состояние: {{status}}",
+    "on": "включена",
+    "off": "выключена",
+    "unknown": "неизвестно",
+    "turnOn": "Включить",
+    "turnOff": "Выключить",
+    "powerCycle": "Выключить и снова включить",
+    "confirmTitle": "{{outlet}}. {{action}}?",
+    "confirmOff": "{{outlet}} на устройстве {{device}} ({{server}}) останется без питания до повторного включения.",
+    "confirmCycle": "{{outlet}} на устройстве {{device}} ({{server}}) ненадолго отключится и снова включится.",
+    "sending": "{{outlet}} — отправка команды…",
+    "sent": "{{outlet}} — команда отправлена",
+    "failed": "{{outlet}} — не удалось выполнить команду. Ошибка: {{error}}",
+    "refreshFailed": "{{outlet}} — команда отправлена. Не удалось обновить состояние розетки."
+  }
+}

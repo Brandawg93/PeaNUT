@@ -21,6 +21,7 @@ A Tiny Dashboard for Network UPS Tools
 - Customizable dashboard layout
 - Supports multiple UPS devices
 - Execute commands on UPS devices
+- View and control individually numbered outlets when the NUT driver exposes per-outlet data or commands.
 - Configure settings through a user-friendly UI
 - Manual configuration via YAML file
 - Access NUT server directly via terminal
@@ -86,6 +87,10 @@ pnpm run start:local
 
 More examples can be found in the [examples](https://github.com/Brandawg93/PeaNUT/tree/main/examples) folder.
 
+### End-to-end tests
+
+With Docker running, install the Playwright browsers with `pnpm exec playwright install`, then run `pnpm test:e2e`. The command runs both authentication modes and generates temporary credentials for the test servers. You can run a single mode with `pnpm test:e2e enabled` or `pnpm test:e2e disabled`.
+
 ## Environment Variables
 
 | Variable            | Default   | Description                                       |
@@ -95,6 +100,7 @@ More examples can be found in the [examples](https://github.com/Brandawg93/PeaNU
 | WEB_USERNAME        | undefined | Initial username (used for auto-creation)         |
 | WEB_PASSWORD        | undefined | Initial password (used for auto-creation)         |
 | AUTH_DISABLED       | false     | Set to 'true' to disable authentication           |
+| AUTH_SECRET         | Generated | Keeps browser sessions valid across restarts      |
 | BASE_PATH           | undefined | Base path for reverse proxy                       |
 | SSL_CERT_PATH       | undefined | Path to SSL certificate file                      |
 | SSL_KEY_PATH        | undefined | Path to SSL private key file                      |
@@ -111,6 +117,10 @@ For detailed reverse proxy configuration instructions, see the [Reverse Proxy Se
 
 Configuration is primarily done via the UI, but manual configuration can be done via the `/config/settings.yml` file within the container. More information can be found on the [wiki](https://github.com/Brandawg93/PeaNUT/wiki/YAML-Configuration).
 
+### Chart history
+
+By default the charts start empty and collect readings while the page is open. If PeaNUT exports to InfluxDB 2.x, they can start with the readings stored there: turn on **Show history in the charts** in Settings > InfluxDB, or set `INFLUX_READ_HISTORY: true` in `settings.yml`. The token then also needs read access to the bucket.
+
 ## Authentication
 
 PeaNUT provides a single-user authentication system. Passwords are stored securely using bcrypt hashing.
@@ -122,6 +132,12 @@ On the first run, if no user is configured, you will be automatically redirected
 ### Automated Creation
 
 You can skip the manual setup by providing `WEB_USERNAME` and `WEB_PASSWORD` as environment variables. PeaNUT will automatically create the user account on startup if it doesn't already exist.
+
+### Keeping Sessions Across Restarts
+
+When `AUTH_SECRET` is unset, PeaNUT generates a secret in memory. After a restart, the new secret invalidates existing browser sessions and users need to sign in again.
+
+To keep unexpired sessions valid across restarts, generate a secret once with `openssl rand -base64 32` and set `AUTH_SECRET` to that value in your deployment's environment configuration. Keep the value private and reuse it on each restart. If you run multiple replicas of the same PeaNUT instance, give each replica the same value. Changing the value invalidates existing sessions.
 
 ### Disabling Authentication
 

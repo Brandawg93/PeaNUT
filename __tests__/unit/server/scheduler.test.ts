@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 import { ToadScheduler, SimpleIntervalJob, Task } from 'toad-scheduler'
-import { getDevices } from '@/app/actions'
+import { fetchDevices } from '@/server/devices'
 import InfluxWriter from '@/server/influxdb'
 import { DEFAULT_INFLUX_INTERVAL } from '@/common/constants'
 import { existsSync, readFileSync } from 'fs'
@@ -72,9 +72,9 @@ jest.mock('@influxdata/influxdb-client', () => {
 
 jest.mock('@influxdata/influxdb-client-apis')
 
-// Mock getDevices
-jest.mock('@/app/actions', () => ({
-  getDevices: jest.fn().mockResolvedValue({
+// Mock fetchDevices
+jest.mock('@/server/devices', () => ({
+  fetchDevices: jest.fn().mockResolvedValue({
     devices: [
       {
         name: 'test-device-1',
@@ -175,8 +175,8 @@ describe('Scheduler', () => {
     await taskFn()
     await new Promise(process.nextTick) // Wait for promises to resolve
 
-    // Verify that getDevices was called
-    expect(getDevices).toHaveBeenCalled()
+    // Verify that fetchDevices was called
+    expect(fetchDevices).toHaveBeenCalled()
 
     // Verify InfluxWriter was initialized with correct params
     expect(InfluxWriter).toHaveBeenCalledWith('http://localhost:8086', 'mytoken', 'myorg', 'mybucket')

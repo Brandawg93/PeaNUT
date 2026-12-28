@@ -17,7 +17,7 @@ import {
   HiOutlineChevronDown,
 } from 'react-icons/hi2'
 import { TbList, TbListTree, TbFilter, TbFilterFilled } from 'react-icons/tb'
-import { Toaster, toast } from 'sonner'
+import { toast } from 'sonner'
 import {
   createColumnHelper,
   flexRender,
@@ -29,7 +29,6 @@ import {
 } from '@tanstack/react-table'
 
 import { LanguageContext } from '@/client/context/language'
-import { useTheme } from 'next-themes'
 import { DEVICE } from '@/common/types'
 import { saveVar } from '@/app/actions'
 
@@ -112,7 +111,8 @@ const EditInput = ({
       <Input
         ref={inputRef}
         type={Number.isNaN(+value) ? 'text' : 'number'}
-        className='w-full grow rounded border bg-transparent pl-2'
+        dir='ltr'
+        className='w-full grow rounded border bg-transparent ps-2'
         defaultValue={value}
       />
       <div className='flex'>
@@ -139,7 +139,7 @@ const KeyCell = ({ row, useTreeData, getValue }: { row: any; useTreeData: boolea
     <div
       className='flex justify-between'
       style={{
-        paddingLeft: `${row.depth * 2}rem`,
+        paddingInlineStart: `${row.depth * 2}rem`,
       }}
     >
       <button onClick={row.getToggleExpandedHandler()} className='flex' style={{ ...expandStyle }}>
@@ -148,7 +148,7 @@ const KeyCell = ({ row, useTreeData, getValue }: { row: any; useTreeData: boolea
             {row.getIsExpanded() ? (
               <HiOutlineChevronDown className='size-5!' />
             ) : (
-              <HiOutlineChevronRight className='size-5!' />
+              <HiOutlineChevronRight className='size-5! rtl:-scale-x-100' />
             )}
           </div>
         )}
@@ -156,7 +156,7 @@ const KeyCell = ({ row, useTreeData, getValue }: { row: any; useTreeData: boolea
           <span
             className={`${!useTreeData || row.getCanExpand() ? 'px-0' : 'px-5'} text-primary mb-0 inline font-normal`}
           >
-            {getValue()}
+            <span dir='ltr'>{getValue()}</span>
           </span>
         </div>
       </button>
@@ -204,7 +204,7 @@ const KeyHeader = ({
           {table.getIsAllRowsExpanded() ? (
             <HiOutlineChevronDown className='size-5!' />
           ) : (
-            <HiOutlineChevronRight className='size-5!' />
+            <HiOutlineChevronRight className='size-5! rtl:-scale-x-100' />
           )}
         </div>
       )}
@@ -229,7 +229,7 @@ const KeyHeader = ({
             className='relative cursor-pointer shadow-none'
           >
             {keyFilter ? <TbFilterFilled className='size-5! text-blue-600' /> : <TbFilter className='size-5!' />}
-            {keyFilter && <span className='absolute top-0 right-0 h-2 w-2 rounded-full bg-blue-500'></span>}
+            {keyFilter && <span className='absolute end-0 top-0 h-2 w-2 rounded-full bg-blue-500'></span>}
           </Button>
         </PopoverTrigger>
         <PopoverContent className='border-border-card bg-muted flex w-64 flex-col gap-2 border p-3' align='end'>
@@ -325,7 +325,11 @@ const ValueCell = ({
   if (edit === key) {
     return <EditInput varKey={key} value={getValue().toString()} onSave={handleSave} onClose={handleClose} />
   }
-  return <span className='text-primary mb-0 font-normal'>{getValue() || ' '}</span>
+  return (
+    <span dir='ltr' className='text-primary mb-0 font-normal'>
+      {getValue() || ' '}
+    </span>
+  )
 }
 
 const ActionsCell = ({
@@ -362,7 +366,6 @@ const ActionsCell = ({
 
 export default function NutGrid({ data, onRefetchAction }: Props) {
   const lng = useContext<string>(LanguageContext)
-  const { theme } = useTheme()
   const { t } = useTranslation(lng)
   const [edit, setEdit] = useState<string>('')
   const [useTreeData, setUseTreeData] = useState<boolean>(false)
@@ -516,7 +519,6 @@ export default function NutGrid({ data, onRefetchAction }: Props) {
               {t(GRID_ID)}
             </AccordionTrigger>
             <AccordionContent className='overflow-auto pb-0!'>
-              <Toaster position='top-center' theme={theme as 'light' | 'dark' | 'system'} richColors />
               <Table className='w-full'>
                 <TableHeader>
                   {table.getHeaderGroups().map((headerGroup) => (
@@ -524,7 +526,7 @@ export default function NutGrid({ data, onRefetchAction }: Props) {
                       {headerGroup.headers.map((header, headerIndex) => (
                         <TableHead
                           key={header.id}
-                          className={`p-3 text-left ${headerIndex === columns.length - 1 ? 'border-r-0' : 'border-r'} border-border-card bg-muted border-b`}
+                          className={`p-3 text-start ${headerIndex === columns.length - 1 ? 'border-e-0' : 'border-e'} border-border-card bg-muted border-b`}
                         >
                           {flexRender(header.column.columnDef.header, header.getContext())}
                         </TableHead>
@@ -537,7 +539,7 @@ export default function NutGrid({ data, onRefetchAction }: Props) {
                     <TableRow key={row.id} aria-rowindex={index}>
                       {row.getAllCells().map((cell, cellIndex) => (
                         <TableCell
-                          className={`w-1/2 ${cellIndex === columns.length - 1 ? 'border-r-0' : 'border-r'} border-t p-3`}
+                          className={`w-1/2 ${cellIndex === columns.length - 1 ? 'border-e-0' : 'border-e'} border-t p-3`}
                           key={cell.id}
                         >
                           {flexRender(cell.column.columnDef.cell, cell.getContext())}

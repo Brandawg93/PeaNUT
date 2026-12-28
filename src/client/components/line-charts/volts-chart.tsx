@@ -7,6 +7,8 @@ import type { LegendPayload } from 'recharts'
 import { useChartData } from './hooks/useChartData'
 import { BaseChartProps } from './types/chart-types'
 
+const hasReading = (value?: number) => value !== undefined && !Number.isNaN(value)
+
 type Props = Readonly<
   BaseChartProps & {
     inputVoltage?: number
@@ -29,8 +31,8 @@ export default function VoltsChart({
   const [showInputVoltage, setShowInputVoltage] = useState<boolean>(true)
   const [showOutputVoltage, setShowOutputVoltage] = useState<boolean>(true)
 
-  const inputVoltageData = useChartData(id, updated, inputVoltage)
-  const outputVoltageData = useChartData(id, updated, outputVoltage)
+  const inputVoltageData = useChartData(id, updated, 'input.voltage', inputVoltage)
+  const outputVoltageData = useChartData(id, updated, 'output.voltage', outputVoltage)
 
   const referenceLineData = []
   if (inputVoltageNominal && outputVoltageNominal && inputVoltageNominal === outputVoltageNominal) {
@@ -73,9 +75,9 @@ export default function VoltsChart({
       unit='V'
       data={inputVoltageData.map((v, i) => ({
         time: v.time,
-        inputVoltage: inputVoltage && showInputVoltage ? v.dataPoint : undefined,
+        inputVoltage: hasReading(inputVoltage) && showInputVoltage ? v.dataPoint : undefined,
         outputVoltage:
-          outputVoltage && i < outputVoltageData.length && showOutputVoltage
+          hasReading(outputVoltage) && i < outputVoltageData.length && showOutputVoltage
             ? outputVoltageData[i].dataPoint
             : undefined,
       }))}

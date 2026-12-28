@@ -82,4 +82,100 @@ describe('src/auth.ts Credentials authorize', () => {
     const result = await authorize({ username: TEST_USERNAME, password: TEST_PASSWORD })
     expect(result).toEqual({ name: TEST_USERNAME })
   })
+
+  describe('failed login logging', () => {
+    const authorizeWithRequest = (credentials: unknown, request?: unknown) =>
+      (authorize as (c: unknown, r?: unknown) => Promise<unknown>)(credentials, request)
+    let warnSpy: jest.SpyInstance
+
+    beforeEach(() => {
+      warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    })
+
+    afterEach(() => {
+      warnSpy.mockRestore()
+    })
+
+    test('logs the client IP from x-forwarded-for on a failed login', async () => {
+      mockGetAuthUser.mockReturnValue({ username: TEST_USERNAME })
+      mockVerifyPassword.mockResolvedValue(false)
+      const request = { headers: new Headers({ 'x-forwarded-for': '203.0.113.7, 10.0.0.1' }) }
+
+      const result = await authorizeWithRequest({ username: TEST_USERNAME, password: TEST_PASSWORD }, request)
+
+      expect(result).toBeNull()
+      expect(warnSpy).toHaveBeenCalledTimes(1)
+      const message = warnSpy.mock.calls[0][0] as string
+      expect(message).toContain(TEST_USERNAME)
+      expect(message).toContain('203.0.113.7')
+      expect(message).not.toContain(TEST_PASSWORD)
+    })
+
+    test('falls back to x-real-ip, then to unknown when no request is given', async () => {
+      mockGetAuthUser.mockReturnValue({ username: TEST_USERNAME })
+      mockVerifyPassword.mockResolvedValue(false)
+
+      await authorizeWithRequest(
+        { username: TEST_USERNAME, password: TEST_PASSWORD },
+        { headers: new Headers({ 'x-real-ip': '198.51.100.23' }) }
+      )
+      expect(warnSpy.mock.calls[0][0] as string).toContain('198.51.100.23')
+
+      await authorizeWithRequest({ username: TEST_USERNAME, password: TEST_PASSWORD })
+      expect(warnSpy.mock.calls[1][0] as string).toContain('unknown')
+    })
+
+    test('logs attempts that fail schema validation (short password)', async () => {
+      const request = { headers: new Headers({ 'x-forwarded-for': '203.0.113.7' }) }
+
+      const result = await authorizeWithRequest({ username: TEST_USERNAME, password: 'abc' }, request)
+
+      expect(result).toBeNull()
+      expect(mockGetAuthUser).not.toHaveBeenCalled()
+      expect(warnSpy).toHaveBeenCalledTimes(1)
+      const message = warnSpy.mock.calls[0][0] as string
+      expect(message).toContain(TEST_USERNAME)
+      expect(message).toContain('203.0.113.7')
+    })
+
+    test('logs unknown when the username is missing', async () => {
+      const result = await authorizeWithRequest({ password: TEST_PASSWORD })
+
+      expect(result).toBeNull()
+      expect(warnSpy).toHaveBeenCalledTimes(1)
+      expect(warnSpy.mock.calls[0][0] as string).toContain('user "unknown"')
+    })
+
+    test('strips CR/LF from the username and IP so the record stays one line', async () => {
+      mockGetAuthUser.mockReturnValue({ username: TEST_USERNAME })
+      mockVerifyPassword.mockResolvedValue(false)
+      const forged = 'mallory\r\n[auth] Failed login attempt for user "admin" from IP 10.0.0.1'
+      // A plain stub: the Headers constructor itself rejects CR/LF values,
+      // but a proxy can still hand the app a raw header containing them.
+      const request = {
+        headers: { get: (name: string) => (name === 'x-forwarded-for' ? '203.0.113.7\r\nforged' : null) },
+      }
+
+      const result = await authorizeWithRequest({ username: forged, password: TEST_PASSWORD }, request)
+
+      expect(result).toBeNull()
+      expect(warnSpy).toHaveBeenCalledTimes(1)
+      const message = warnSpy.mock.calls[0][0] as string
+      expect(message).not.toContain('\r')
+      expect(message).not.toContain('\n')
+    })
+
+    test('does not log on a successful login', async () => {
+      mockGetAuthUser.mockReturnValue({ username: TEST_USERNAME })
+      mockVerifyPassword.mockResolvedValue(true)
+
+      const result = await authorizeWithRequest(
+        { username: TEST_USERNAME, password: TEST_PASSWORD },
+        { headers: new Headers({ 'x-forwarded-for': '203.0.113.7' }) }
+      )
+
+      expect(result).toEqual({ name: TEST_USERNAME })
+      expect(warnSpy).not.toHaveBeenCalled()
+    })
+  })
 })

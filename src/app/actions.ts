@@ -1,102 +1,42 @@
 'use server'
 
-import InfluxWriter from '@/server/influxdb'
+import InfluxWriter, { InfluxReader } from '@/server/influxdb'
 import { Nut } from '@/server/nut'
-import { YamlSettings, SettingsType } from '@/server/settings'
-import { DEVICE, server, DeviceData, DevicesData, VarDescription, NutDevice, VARS } from '@/common/types'
-import { watch } from 'chokidar'
+import { SettingsType } from '@/server/settings'
+import {
+  server,
+  DeviceCommandTarget,
+  DeviceData,
+  DevicesData,
+  VarDescription,
+  ChartHistoryResult,
+} from '@/common/types'
 import { AuthError } from 'next-auth'
-import { signIn, signOut } from '@/auth'
-import { upsStatus } from '@/common/constants'
+import { auth, signIn, signOut } from '@/auth'
+import { DEFAULT_INFLUX_INTERVAL, MAX_HISTORY_MINUTES, TIME_RANGES, upsStatus } from '@/common/constants'
 import { createDebugLogger } from '@/server/debug'
 import { parseDeviceId } from '@/lib/utils'
+import { getClientNames } from '@/server/client-names'
 import {
-  getCachedCommands,
-  getCachedRWVars,
-  getCachedDeviceDescription,
-  getCachedVarDescription,
-} from '@/server/nut-cache'
+  closeSettingsCache,
+  connect,
+  fetchDevices,
+  getCachedSettings,
+  getDeviceCapabilities,
+  getDeviceClients,
+  getOptionalDeviceValue,
+} from '@/server/devices'
+import { getCachedDeviceDescription, getCachedVarDescription } from '@/server/nut-cache'
 
-const settingsFile = process.env.SETTINGS_FILE || './config/settings.yml'
 const debug = createDebugLogger('ACTIONS')
 
-// Cache settings instance
-let settingsInstance: YamlSettings | null = null
-
-// Initialize watcher
-const watcher = watch(settingsFile, {
-  persistent: true,
-  ignoreInitial: true,
-})
-
-// Reset settings instance when file changes
-watcher.on('change', () => {
-  debug.info('Settings file changed, resetting cache')
-  settingsInstance = null
-})
-
-function getCachedSettings(): YamlSettings {
-  if (settingsInstance) {
-    debug.debug('Using cached settings instance')
-  } else {
-    debug.info('Creating new settings instance')
-    settingsInstance = new YamlSettings(settingsFile)
+async function requireAuth(): Promise<void> {
+  if (process.env.AUTH_DISABLED === 'true') {
+    return
   }
-  return settingsInstance
-}
-
-function getCachedRWVarsForNut(nut: Nut, deviceName: string) {
-  return getCachedRWVars(nut.getHost(), nut.getPort(), deviceName, nut.getUsername(), nut.getPassword())
-}
-
-// Optional discovery must behave identically on the overview and device pages.
-// Catch outside the cache so a rejected lookup cannot reject the whole action.
-async function getOptionalDeviceValue<T>(
-  nut: Nut,
-  device: string,
-  command: string,
-  lookup: () => Promise<T>,
-  fallback: T
-): Promise<T> {
-  try {
-    return await lookup()
-  } catch (error) {
-    debug.warn('Failed optional NUT command', {
-      server: `${nut.getHost()}:${nut.getPort()}`,
-      device,
-      command,
-      error: error instanceof Error ? error.message : String(error),
-    })
-    return fallback
-  }
-}
-
-async function getDeviceCapabilities(nut: Nut, device: string, isReachable: boolean) {
-  if (!isReachable) return { rwVars: [], commands: [] }
-  const [rwVars, commands] = await Promise.all([
-    getOptionalDeviceValue(nut, device, 'LIST RW', () => getCachedRWVarsForNut(nut, device), []),
-    getOptionalDeviceValue(nut, device, 'LIST CMD', () => getCachedCommands(nut.getHost(), nut.getPort(), device), []),
-  ])
-  return { rwVars, commands }
-}
-
-function connect(): Array<Nut> {
-  try {
-    debug.info('Connecting to NUT servers')
-    const settings = getCachedSettings()
-    const servers = settings.get('NUT_SERVERS')
-    if (!Array.isArray(servers) || servers.length === 0) {
-      debug.warn('No NUT servers configured')
-      return []
-    }
-    const enabledServers = servers.filter((server: server) => !server.DISABLED)
-    debug.info('Creating NUT connections', { serverCount: enabledServers.length })
-    return enabledServers.map(
-      (server: server) => new Nut(server.HOST, server.PORT, server.USERNAME, server.PASSWORD, server.NAME)
-    )
-  } catch (e: any) {
-    debug.error('Failed to connect to NUT servers', { error: e.message })
-    throw new Error(`Failed to connect to NUT servers: ${e.message}`, { cause: e })
+  const session = await auth()
+  if (!session?.user) {
+    throw new Error('Unauthorized')
   }
 }
 
@@ -118,6 +58,7 @@ export async function testConnection(
   username?: string,
   password?: string
 ): Promise<string> {
+  await requireAuth()
   if (!isAllowedNutServer(server, port)) {
     throw new Error('Connection to this server is not allowed')
   }
@@ -151,115 +92,24 @@ export async function logout() {
   await signOut()
 }
 
-export async function testInfluxConnection(host: string, token: string, org: string, bucket: string) {
+export async function testInfluxConnection(
+  host: string,
+  token: string,
+  org: string,
+  bucket: string,
+  checkRead = false
+) {
+  await requireAuth()
   const influxdata = new InfluxWriter(host, token, org, bucket)
-  return await influxdata.testConnection()
+  const result = await influxdata.testConnection()
+  // The connection test checks that the token can write; the history also needs it to read
+  if (checkRead) await new InfluxReader(host, token, org, bucket).testRead()
+  return result
 }
 
 export async function getDevices(): Promise<DevicesData> {
-  debug.info('Starting getDevices operation')
-  const nuts = connect()
-  const deviceMap = new Map<string, DEVICE>()
-  const deviceOrder: string[] = []
-  const failedServers: string[] = []
-
-  debug.info('Processing NUT servers', { serverCount: nuts.length })
-
-  // 1. Fetch all devices from all servers first to determine name uniqueness
-  const serverDevices: Array<{ nut: Nut; devices: Array<NutDevice>; serverInfo: string }> = []
-  await Promise.all(
-    nuts.map(async (nut) => {
-      const serverInfo = `${nut.getHost()}:${nut.getPort()}`
-      try {
-        await nut.testConnection()
-        const devices = await nut.getDevices()
-        serverDevices.push({ nut, devices, serverInfo })
-      } catch (error) {
-        debug.error('Failed to process server', {
-          server: serverInfo,
-          error: error instanceof Error ? error.message : String(error),
-        })
-        failedServers.push(serverInfo)
-      }
-    })
-  )
-
-  // 2. Count device name occurrences
-  const nameCounts = new Map<string, number>()
-  serverDevices.forEach(({ devices }) => {
-    devices.forEach((device) => {
-      nameCounts.set(device.name, (nameCounts.get(device.name) || 0) + 1)
-    })
-  })
-
-  // 3. Process each device and generate IDs
-  await Promise.all(
-    serverDevices.map(async ({ nut, devices, serverInfo }) => {
-      const serverName = nut.getName() || serverInfo
-      await Promise.all(
-        devices.map(async (device) => {
-          const isUnique = (nameCounts.get(device.name) || 0) === 1
-          // Create ID: simple name if unique, else alias~port~name (URL-safe)
-          // Use ~ as separator for composite IDs
-          const deviceId = isUnique ? device.name : `${nut.getName() || nut.getHost()}~${nut.getPort()}~${device.name}`
-
-          // Skip if we already have this exact device
-          if (deviceMap.has(deviceId)) {
-            return
-          }
-
-          if (!deviceOrder.includes(deviceId)) {
-            deviceOrder.push(deviceId)
-          }
-
-          let data: VARS = device.vars || {}
-          const alreadyUnreachable = data['ups.status']?.value === upsStatus.DEVICE_UNREACHABLE
-
-          if (!alreadyUnreachable) {
-            try {
-              data = await nut.getData(device.name)
-            } catch (error) {
-              debug.warn('Failed to get data for device', {
-                device: device.name,
-                server: serverInfo,
-                error: error instanceof Error ? error.message : String(error),
-              })
-              data = {
-                'ups.status': { value: upsStatus.DEVICE_UNREACHABLE },
-              }
-            }
-          }
-          const isReachable = data && data['ups.status']?.value !== upsStatus.DEVICE_UNREACHABLE
-
-          const { rwVars, commands } = await getDeviceCapabilities(nut, device.name, isReachable)
-
-          deviceMap.set(deviceId, {
-            id: deviceId,
-            name: device.name,
-            server: serverName,
-            vars: data,
-            rwVars,
-            description: device.description === 'Description unavailable' ? '' : device.description,
-            clients: [],
-            commands: nut.hasCredentials() ? commands : [],
-          })
-        })
-      )
-    })
-  )
-
-  const result = {
-    devices: deviceOrder.map((id) => deviceMap.get(id)!),
-    updated: new Date(),
-    failedServers: failedServers.length > 0 ? failedServers : undefined,
-  }
-
-  debug.info('getDevices operation completed', {
-    totalDevices: result.devices.length,
-    failedServers: failedServers.length,
-  })
-
-  return result
+  await requireAuth()
+  return fetchDevices()
 }
 
 async function findNut(nuts: Nut[], parsedId: ReturnType<typeof parseDeviceId>): Promise<Nut> {
@@ -287,10 +137,19 @@ async function findNut(nuts: Nut[], parsedId: ReturnType<typeof parseDeviceId>):
   }
 }
 
-export async function getDevice(deviceId: string): Promise<DeviceData> {
+function findNutAtEndpoint(nuts: Nut[], endpoint: Pick<DeviceCommandTarget, 'host' | 'port'>) {
+  return nuts.find((nut) => nut.getHost() === endpoint.host && nut.getPort() === endpoint.port)
+}
+
+export async function getDevice(
+  deviceId: string,
+  endpoint?: Pick<DeviceCommandTarget, 'host' | 'port'>
+): Promise<DeviceData> {
+  await requireAuth()
   const nuts = connect()
   const parsed = parseDeviceId(deviceId)
-  const nut = await findNut(nuts, parsed)
+  const nut = endpoint ? findNutAtEndpoint(nuts, endpoint) : await findNut(nuts, parsed)
+  if (!nut) throw new Error('Server not found')
 
   const serverInfo = `${nut.getHost()}:${nut.getPort()}`
   const serverName = nut.getName() || serverInfo
@@ -301,7 +160,7 @@ export async function getDevice(deviceId: string): Promise<DeviceData> {
   const data = await nut.getData(parsed.name)
   const isReachable = data['ups.status']?.value !== upsStatus.DEVICE_UNREACHABLE
 
-  const [{ rwVars, commands }, description] = await Promise.all([
+  const [{ rwVars, commands }, description, clients] = await Promise.all([
     getDeviceCapabilities(nut, parsed.name, isReachable),
     isReachable
       ? getOptionalDeviceValue(
@@ -312,6 +171,7 @@ export async function getDevice(deviceId: string): Promise<DeviceData> {
           ''
         )
       : Promise.resolve(''),
+    getDeviceClients(nut, parsed.name, isReachable),
   ])
   return {
     device: {
@@ -321,14 +181,55 @@ export async function getDevice(deviceId: string): Promise<DeviceData> {
       vars: data,
       rwVars,
       description: description === 'Description unavailable' ? '' : description,
-      clients: [],
+      clients,
+      clientNames: await getClientNames(clients),
       commands: nut.hasCredentials() ? commands : [],
     },
+    commandTarget: { host: nut.getHost(), port: nut.getPort(), name: parsed.name },
     updated: new Date(),
   }
 }
 
+// History for the device page's charts, from the InfluxDB that PeaNUT exports to. Never throws: the
+// charts work without it. Without INFLUX_READ_HISTORY it does nothing.
+export async function getChartHistory(
+  deviceId: string,
+  rangeMinutes: number,
+  endpoint?: Pick<DeviceCommandTarget, 'host' | 'port'>
+): Promise<ChartHistoryResult> {
+  await requireAuth()
+  try {
+    const settings = getCachedSettings()
+    const url = settings.get('INFLUX_HOST')
+    const token = settings.get('INFLUX_TOKEN')
+    const org = settings.get('INFLUX_ORG')
+    const bucket = settings.get('INFLUX_BUCKET')
+    if (settings.get('INFLUX_READ_HISTORY') !== true || !url || !token || !org || !bucket) {
+      return { status: 'disabled' }
+    }
+    if (!TIME_RANGES.some(({ value }) => value === rangeMinutes)) throw new Error('Invalid time range')
+
+    // Only devices that exist on a configured server
+    const nuts = connect()
+    const parsed = parseDeviceId(deviceId)
+    const nut = endpoint ? findNutAtEndpoint(nuts, endpoint) : await findNut(nuts, parsed)
+    if (!nut || (endpoint && !(await nut.deviceExists(parsed.name)))) throw new Error('Device not found')
+
+    const history = await new InfluxReader(url, token, org, bucket).getChartHistory({
+      device: parsed.name,
+      server: nut.getName() || `${nut.getHost()}:${nut.getPort()}`, // as getDevices names it for the export
+      rangeMinutes: rangeMinutes || MAX_HISTORY_MINUTES,
+      writeIntervalSeconds: Number(settings.get('INFLUX_INTERVAL')) || DEFAULT_INFLUX_INTERVAL,
+    })
+    return { status: 'ok', history, now: Date.now() }
+  } catch (error) {
+    debug.warn('Chart history unavailable', { error: error instanceof Error ? error.message : String(error) })
+    return { status: 'unavailable' }
+  }
+}
+
 export async function getAllVarDescriptions(deviceId: string, params: string[]): Promise<VarDescription> {
+  await requireAuth()
   try {
     const nuts = connect()
     const data: { [x: string]: string } = {}
@@ -375,6 +276,7 @@ export async function getAllVarDescriptions(deviceId: string, params: string[]):
 }
 
 export async function saveVar(deviceId: string, varName: string, value: string) {
+  await requireAuth()
   try {
     const nuts = connect()
     const parsed = parseDeviceId(deviceId)
@@ -406,6 +308,7 @@ export async function saveVar(deviceId: string, varName: string, value: string) 
 }
 
 export async function getAllCommands(deviceId: string): Promise<string[]> {
+  await requireAuth()
   try {
     const nuts = connect()
     const commands = new Set<string>()
@@ -447,16 +350,20 @@ export async function getAllCommands(deviceId: string): Promise<string[]> {
   }
 }
 
-export async function runCommand(deviceId: string, command: string) {
+export async function runCommand(deviceId: string | DeviceCommandTarget, command: string) {
+  await requireAuth()
   try {
     const nuts = connect()
-    const parsed = parseDeviceId(deviceId)
+    const parsed = typeof deviceId === 'string' ? parseDeviceId(deviceId) : deviceId
 
-    if (parsed.host && parsed.port) {
-      // Composite ID: target specific server (by alias or host)
-      const nut = nuts.find(
-        (n) => (n.getName() === parsed.host || n.getHost() === parsed.host) && n.getPort() === parsed.port
-      )
+    if (typeof deviceId !== 'string' || (parsed.host && parsed.port)) {
+      // Structured targets use the exact endpoint. String IDs also accept server aliases.
+      const nut =
+        typeof deviceId === 'string'
+          ? nuts.find(
+              (n) => (n.getName() === parsed.host || n.getHost() === parsed.host) && n.getPort() === parsed.port
+            )
+          : findNutAtEndpoint(nuts, deviceId)
       if (!nut || !(await nut.deviceExists(parsed.name))) {
         throw new Error('Device not found')
       }
@@ -478,6 +385,7 @@ export async function runCommand(deviceId: string, command: string) {
 }
 
 export async function checkSettings(): Promise<boolean> {
+  await requireAuth()
   try {
     const settings = getCachedSettings()
     const servers = settings.get('NUT_SERVERS')
@@ -489,37 +397,44 @@ export async function checkSettings(): Promise<boolean> {
 }
 
 export async function getSettings<K extends keyof SettingsType>(key: K): Promise<SettingsType[K]> {
+  await requireAuth()
   const settings = getCachedSettings()
   return settings.get(key)
 }
 
 export async function setSettings<K extends keyof SettingsType>(key: K, value: SettingsType[K]): Promise<void> {
+  await requireAuth()
   const settings = getCachedSettings()
   settings.set(key, value)
 }
 
 export async function exportSettings(): Promise<string> {
+  await requireAuth()
   const settings = getCachedSettings()
   return settings.export()
 }
 
 export async function importSettings(settings: string): Promise<void> {
+  await requireAuth()
   const yamlSettings = getCachedSettings()
   yamlSettings.import(settings)
 }
 
 export async function updateServers(servers: Array<server>) {
+  await requireAuth()
   const settings = getCachedSettings()
 
   settings.set('NUT_SERVERS', servers)
 }
 
 export async function deleteSettings(key: keyof SettingsType) {
+  await requireAuth()
   const settings = getCachedSettings()
   settings.delete(key)
 }
 
 export async function disconnect() {
+  await requireAuth()
   try {
     const settings = getCachedSettings()
     const keysToDelete: (keyof SettingsType)[] = [
@@ -533,8 +448,7 @@ export async function disconnect() {
     for (const key of keysToDelete) {
       settings.delete(key)
     }
-    settingsInstance = null // Reset cached instance
-    await watcher.close() // Clean up the watcher
+    await closeSettingsCache()
   } catch (e: any) {
     throw new Error(`Failed to disconnect: ${e.message}`, { cause: e })
   }

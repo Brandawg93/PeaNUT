@@ -3,8 +3,18 @@ services:
     image: brandawg93/nut-upsd:latest
     container_name: nut-upsd
     volumes:
-      - ./config:/etc/nut
+      - ./config:/fixtures:ro
+    entrypoint:
+      - /sbin/tini
+      - --
+      - /bin/sh
+      - /fixtures/init-nut.sh
     environment:
-      - API_PASSWORD=nut_test
+      API_PASSWORD: ${PEANUT_TEST_NUT_PASSWORD:-}
+    healthcheck:
+      test: ['CMD', 'upsc', 'ups@localhost', 'ups.status']
+      interval: 1s
+      timeout: 3s
+      retries: 30
     ports:
       - 3493:3493

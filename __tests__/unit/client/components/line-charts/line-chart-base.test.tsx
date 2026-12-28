@@ -2,6 +2,9 @@ import React from 'react'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import LineChartBase from '@/client/components/line-charts/line-chart-base'
 import { LanguageContext } from '@/client/context/language'
+import { useChartHistory } from '@/client/context/chart-history'
+
+jest.mock('@/client/context/chart-history', () => ({ useChartHistory: jest.fn(() => []) }))
 
 // Mock localStorage
 const localStorageMock = {
@@ -71,10 +74,12 @@ jest.mock('recharts', () => ({
       {children}
     </div>
   ),
-  XAxis: ({ dataKey, tickLine, axisLine, tickMargin }: any) => (
+  XAxis: ({ dataKey, tickLine, axisLine, tickMargin, type, scale }: any) => (
     <div
       data-testid='x-axis'
-      data-data-key={dataKey}
+      data-data-key={typeof dataKey === 'function' ? dataKey({ time: new Date(5000) }) : dataKey}
+      data-type={type}
+      data-scale={scale}
       data-tick-line={tickLine}
       data-axis-line={axisLine}
       data-tick-margin={tickMargin}
@@ -135,6 +140,24 @@ describe('LineChartBase', () => {
     localStorageMock.getItem.mockClear()
     localStorageMock.setItem.mockClear()
     localStorageMock.clear.mockClear()
+  })
+
+  describe('Time axis', () => {
+    it('spaces points evenly without history', () => {
+      renderWithLanguage(<LineChartBase {...defaultProps} />)
+      const axis = screen.getByTestId('x-axis')
+      expect(axis).toHaveAttribute('data-data-key', 'time')
+      expect(axis).not.toHaveAttribute('data-type')
+    })
+
+    it('spaces points by time with history', () => {
+      jest.mocked(useChartHistory).mockReturnValueOnce([{ time: 0, values: {} }])
+      renderWithLanguage(<LineChartBase {...defaultProps} />)
+      const axis = screen.getByTestId('x-axis')
+      expect(axis).toHaveAttribute('data-data-key', '5000')
+      expect(axis).toHaveAttribute('data-type', 'number')
+      expect(axis).toHaveAttribute('data-scale', 'time')
+    })
   })
 
   describe('Basic Rendering', () => {
