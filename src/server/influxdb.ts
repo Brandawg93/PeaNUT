@@ -66,22 +66,30 @@ export default class InfluxWriter {
     let floatFieldCount = 0
     let stringFieldCount = 0
 
-    const point = new Point(device.name).tag('description', device.description).tag('server', device.server) // Server tag for multi-server disambiguation
-
-    for (const [key, variable] of Object.entries(device.vars)) {
-      const value = variable.value
-
+    for (const [key, { value }] of Object.entries(device.vars)) {
       if (typeof value === 'number') {
-        point.floatField(key, value)
-        floatFieldCount++
+        if (this.writeField(device, key, value, timestamp)) floatFieldCount++
       } else if (typeof value === 'string') {
-        point.stringField(key, value)
-        stringFieldCount++
+        if (this.writeField(device, key, value, timestamp)) stringFieldCount++
       }
     }
 
-    if (floatFieldCount === 0 && stringFieldCount === 0) {
-      return
+    this.debug.debug('Device data write completed', {
+      device: device.name,
+      floatFields: floatFieldCount,
+      stringFields: stringFieldCount,
+    })
+  }
+
+  // One point per field: InfluxDB rejects a point whole when any of its fields changes type, so a
+  // shared point would lose every reading of the sample, not just the conflicting one.
+  private writeField(device: DEVICE, key: string, value: number | string, timestamp?: Date | number): boolean {
+    const point = new Point(device.name).tag('description', device.description).tag('server', device.server) // Server tag for multi-server disambiguation
+
+    if (typeof value === 'number') {
+      point.floatField(key, value)
+    } else {
+      point.stringField(key, value)
     }
 
     if (timestamp) {
@@ -90,19 +98,16 @@ export default class InfluxWriter {
 
     try {
       this.writeApi.writePoint(point)
+      return true
     } catch (e) {
-      this.debug.error('Failed to write point', {
+      this.debug.error('Failed to write field', {
         device: device.name,
+        field: key,
         error: e instanceof Error ? e.message : String(e),
       })
-      console.error(`Failed to write point for device ${device.name}:`, e)
+      console.error(`Failed to write field ${key} for device ${device.name}:`, e)
+      return false
     }
-
-    this.debug.debug('Device data write completed', {
-      device: device.name,
-      floatFields: floatFieldCount,
-      stringFields: stringFieldCount,
-    })
   }
 
   async close() {

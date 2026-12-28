@@ -100,7 +100,7 @@ describe('InfluxWriter', () => {
       const writePointMock = jest.spyOn(influxWriter['writeApi'], 'writePoint')
       influxWriter.writePoint(device)
 
-      expect(writePointMock).toHaveBeenCalledTimes(1)
+      expect(writePointMock).toHaveBeenCalledTimes(3)
       expect(Point).toHaveBeenCalledWith('test-device')
       expect(mockPoint.tag).toHaveBeenCalledWith('description', 'test description')
       expect(mockPoint.tag).toHaveBeenCalledWith('server', 'localhost:3493')
@@ -124,7 +124,7 @@ describe('InfluxWriter', () => {
       const writePointMock = jest.spyOn(influxWriter['writeApi'], 'writePoint')
       influxWriter.writePoint(device)
 
-      expect(writePointMock).toHaveBeenCalledTimes(1)
+      expect(writePointMock).toHaveBeenCalledTimes(3)
       expect(Point).toHaveBeenCalledWith('test-device')
       expect(mockPoint.tag).toHaveBeenCalledWith('description', 'test description')
       expect(mockPoint.stringField).toHaveBeenCalledWith('status', 'Online')
@@ -148,12 +148,40 @@ describe('InfluxWriter', () => {
       const writePointMock = jest.spyOn(influxWriter['writeApi'], 'writePoint')
       influxWriter.writePoint(device)
 
-      expect(writePointMock).toHaveBeenCalledTimes(1)
+      expect(writePointMock).toHaveBeenCalledTimes(4)
       expect(mockPoint.floatField).toHaveBeenCalledWith('temperature', 25.5)
       expect(mockPoint.floatField).toHaveBeenCalledWith('voltage', 120.0)
       expect(mockPoint.stringField).toHaveBeenCalledWith('status', 'Online')
       expect(mockPoint.stringField).toHaveBeenCalledWith('model', 'APC Smart-UPS 1500')
       consoleErrorSpy.mockRestore()
+    })
+
+    it('should write each field as its own point so a type conflict only drops that field', () => {
+      const { Point: ActualPoint } = jest.requireActual('@influxdata/influxdb-client')
+      const pointMock = jest.mocked(Point)
+      pointMock.mockImplementation((name) => new ActualPoint(name))
+      const device: DEVICE = {
+        ...baseDevice,
+        vars: {
+          'battery.date': { value: 2024 },
+          'ups.load': { value: 11 },
+          'ups.status': { value: 'OL' },
+        },
+      }
+
+      const writePointMock = jest.spyOn(influxWriter['writeApi'], 'writePoint').mockImplementation()
+      try {
+        influxWriter.writePoint(device, 1672574400)
+
+        const tags = String.raw`test-device,description=test\ description,server=localhost:3493`
+        expect(writePointMock.mock.calls.map(([point]) => point.toLineProtocol())).toEqual([
+          `${tags} battery.date=2024 1672574400`,
+          `${tags} ups.load=11 1672574400`,
+          `${tags} ups.status="OL" 1672574400`,
+        ])
+      } finally {
+        pointMock.mockImplementation(() => mockPoint as unknown as Point)
+      }
     })
 
     it('should skip writing when device is unreachable', () => {
@@ -242,7 +270,10 @@ describe('InfluxWriter', () => {
       influxWriter.writePoint(device)
 
       expect(writePointMock).toHaveBeenCalled()
-      expect(consoleErrorSpy).toHaveBeenCalledWith('Failed to write point for device test-device:', expect.any(Error))
+      expect(consoleErrorSpy).toHaveBeenCalledWith(
+        'Failed to write field temperature for device test-device:',
+        expect.any(Error)
+      )
       consoleErrorSpy.mockRestore()
     })
 
@@ -263,9 +294,9 @@ describe('InfluxWriter', () => {
 
       influxWriter.writePoint(device)
 
-      // Single consolidated point write — one error on failure
-      expect(writePointMock).toHaveBeenCalledTimes(1)
-      expect(consoleErrorSpy).toHaveBeenCalledTimes(1)
+      // A failed field must not stop the others
+      expect(writePointMock).toHaveBeenCalledTimes(3)
+      expect(consoleErrorSpy).toHaveBeenCalledTimes(3)
       consoleErrorSpy.mockRestore()
     })
 
@@ -297,7 +328,7 @@ describe('InfluxWriter', () => {
       const writePointMock = jest.spyOn(influxWriter['writeApi'], 'writePoint')
       influxWriter.writePoint(device)
 
-      // Should write a single consolidated point containing only the valid numeric field
+      // Should write only the valid numeric field
       expect(writePointMock).toHaveBeenCalledTimes(1)
       expect(mockPoint.floatField).toHaveBeenCalledWith('valid', 25.5)
       expect(mockPoint.floatField).toHaveBeenCalledTimes(1)
@@ -328,7 +359,7 @@ describe('InfluxWriter', () => {
       const writePointMock = jest.spyOn(influxWriter['writeApi'], 'writePoint')
       influxWriter.writePoint(device)
 
-      expect(writePointMock).toHaveBeenCalledTimes(1)
+      expect(writePointMock).toHaveBeenCalledTimes(2)
       expect(mockPoint.floatField).toHaveBeenCalledWith('temperature', 25.5)
       expect(mockPoint.stringField).toHaveBeenCalledWith('status', 'Online')
       consoleErrorSpy.mockRestore()
