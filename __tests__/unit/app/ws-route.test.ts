@@ -1,12 +1,13 @@
 import { UPGRADE } from '@/app/api/ws/route'
 import { getToken } from 'next-auth/jwt'
-import { getSettings } from '@/app/actions'
+import { YamlSettings } from '@/server/settings'
 
 jest.mock('next-auth/jwt', () => ({ getToken: jest.fn() }))
-jest.mock('@/app/actions', () => ({ getSettings: jest.fn() }))
+jest.mock('@/server/settings', () => ({ YamlSettings: jest.fn() }))
 
 const mockedGetToken = jest.mocked(getToken)
-const mockedGetSettings = jest.mocked(getSettings)
+const mockSettingsGet = jest.fn()
+const MockYamlSettings = jest.mocked(YamlSettings)
 
 const makeClient = () =>
   ({
@@ -31,7 +32,8 @@ describe('UPGRADE auth gate', () => {
     delete process.env.WEB_USERNAME
     delete process.env.WEB_PASSWORD
     delete process.env.AUTH_DISABLED
-    mockedGetSettings.mockResolvedValue([] as any)
+    mockSettingsGet.mockReturnValue([])
+    MockYamlSettings.mockImplementation(() => ({ get: mockSettingsGet }) as unknown as YamlSettings)
   })
 
   afterAll(() => {
@@ -46,7 +48,7 @@ describe('UPGRADE auth gate', () => {
 
     expect(client.send).toHaveBeenCalledWith(expect.stringContaining('Unauthorized'))
     expect(client.close).toHaveBeenCalled()
-    expect(mockedGetSettings).not.toHaveBeenCalled()
+    expect(mockSettingsGet).not.toHaveBeenCalled()
   })
 
   it('skips the token check when AUTH_DISABLED=true', async () => {
@@ -57,7 +59,7 @@ describe('UPGRADE auth gate', () => {
 
     // Past the auth gate: it reaches the allow-list check and stops there instead
     expect(mockedGetToken).not.toHaveBeenCalled()
-    expect(mockedGetSettings).toHaveBeenCalled()
+    expect(mockSettingsGet).toHaveBeenCalled()
     expect(client.send).toHaveBeenCalledWith(expect.stringContaining('not allowed'))
   })
 
@@ -67,7 +69,7 @@ describe('UPGRADE auth gate', () => {
 
     await UPGRADE(client, {} as any, makeRequest())
 
-    expect(mockedGetSettings).toHaveBeenCalled()
+    expect(mockSettingsGet).toHaveBeenCalled()
     expect(client.send).toHaveBeenCalledWith(expect.stringContaining('not allowed'))
   })
 })

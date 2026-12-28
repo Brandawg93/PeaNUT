@@ -1,6 +1,12 @@
 // Mock YamlSettings to avoid file system operations
 jest.mock('@/server/settings')
 
+jest.mock('@/auth', () => ({
+  signIn: jest.fn(),
+  signOut: jest.fn(),
+  auth: jest.fn(async () => ({ user: { name: 'test' } })),
+}))
+
 describe('actions config path', () => {
   const OLD_ENV = process.env
 

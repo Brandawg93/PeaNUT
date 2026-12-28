@@ -25,7 +25,7 @@ import { getClientNames } from '@/server/client-names'
 import { YamlSettings, SettingsType } from '@/server/settings'
 import PromiseSocket from '@/server/promise-socket'
 import InfluxWriter, { InfluxReader } from '@/server/influxdb'
-import { signIn } from '@/auth'
+import { auth, signIn } from '@/auth'
 import { TEST_USERNAME, TEST_PASSWORD, TEST_HOSTNAME, TEST_PORT } from '../../utils/test-constants'
 import { AuthError } from 'next-auth'
 
@@ -62,6 +62,7 @@ const result: Array<DEVICE> = [
 ]
 
 beforeAll(() => {
+  ;(auth as jest.Mock).mockResolvedValue({ user: { name: TEST_USERNAME } })
   jest
     .spyOn(Nut.prototype, 'getDevices')
     .mockResolvedValue([
@@ -551,6 +552,19 @@ describe('actions', () => {
 
       const result = await authenticate(undefined, formData)
       expect(result).toBe('Something went wrong.')
+    })
+  })
+
+  describe('authentication enforcement', () => {
+    it('rejects unauthenticated calls to privileged actions', async () => {
+      ;(auth as jest.Mock).mockResolvedValueOnce(null)
+      await expect(exportSettings()).rejects.toThrow('Unauthorized')
+      ;(auth as jest.Mock).mockResolvedValueOnce(null)
+      await expect(runCommand('foo', 'load.off')).rejects.toThrow('Unauthorized')
+      ;(auth as jest.Mock).mockResolvedValueOnce(null)
+      await expect(testInfluxConnection('http://127.0.0.1:8086', 'tok', 'org', 'bucket')).rejects.toThrow(
+        'Unauthorized'
+      )
     })
   })
 })

@@ -1,7 +1,7 @@
 import { ToadScheduler, SimpleIntervalJob, Task } from 'toad-scheduler'
 import { watch } from 'chokidar'
 import { YamlSettings } from '@/server/settings'
-import { getDevices } from '@/app/actions'
+import { fetchDevices } from '@/server/devices'
 import InfluxWriter from '@/server/influxdb'
 import { DEFAULT_INFLUX_INTERVAL } from '@/common/constants'
 import { createDebugLogger } from '@/server/debug'
@@ -37,7 +37,7 @@ const createTask = () =>
 
     // Check if all required InfluxDB settings are available
     if (influxHost && influxToken && influxOrg && influxBucket) {
-      getDevices()
+      fetchDevices()
         .then(({ devices }) => {
           debug.info('Retrieved devices for InfluxDB write', { deviceCount: devices?.length || 0 })
           const influxdata = new InfluxWriter(influxHost, influxToken, influxOrg, influxBucket)

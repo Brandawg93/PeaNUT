@@ -7,7 +7,11 @@ const mockSettings: Record<string, unknown> = {}
 jest.mock('@/server/settings', () => ({
   YamlSettings: jest.fn().mockImplementation(() => ({ get: (key: string) => mockSettings[key] })),
 }))
-jest.mock('@/auth', () => ({ signIn: jest.fn(), signOut: jest.fn() }))
+jest.mock('@/auth', () => ({
+  signIn: jest.fn(),
+  signOut: jest.fn(),
+  auth: jest.fn(async () => ({ user: { name: 'test' } })),
+}))
 jest.mock('@/server/influxdb', () => ({ __esModule: true, default: jest.fn(), InfluxReader: jest.fn() }))
 jest.mock('chokidar', () => ({ watch: () => ({ on: jest.fn() }) }))
 
