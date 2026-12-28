@@ -64,7 +64,7 @@ export async function UPGRADE(
   }
 
   // Validate that the connection is to an allowed server (SSRF protection)
-  const isAllowed = await isAllowedNutServer(nutConfig.host, nutConfig.port)
+  const isAllowed = isAllowedNutServer(nutConfig.host, nutConfig.port)
   if (!isAllowed) {
     console.error('Attempted connection to non-allowed server:', nutConfig)
     client.send(JSON.stringify({ type: 'error', message: 'Connection to this server is not allowed' }))
