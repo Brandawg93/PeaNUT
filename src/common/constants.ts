@@ -124,10 +124,9 @@ export const TIME_RANGES = [
   { value: 30, label: '30min' },
   { value: 60, label: '1hour' },
   { value: 1440, label: '24hours' },
+  { value: 10080, label: '7days' },
+  { value: 43200, label: '30days' },
 ]
-
-// "All data" needs an upper bound when it is read from InfluxDB
-export const MAX_HISTORY_MINUTES = 1440
 
 // The variables the charts plot
 export const CHART_FIELDS = [

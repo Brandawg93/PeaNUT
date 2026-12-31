@@ -15,10 +15,9 @@ export type DataPoint = {
 export function filterByTimeRange<T extends { time: Date }>(points: T[], timeRange: number, now = new Date()): T[] {
   if (timeRange === 0) return points
 
-  const cutoffTime = new Date(now)
-  cutoffTime.setMinutes(cutoffTime.getMinutes() - timeRange)
+  const cutoffTime = now.getTime() - timeRange * 60 * 1000
 
-  return points.filter((point) => point.time >= cutoffTime)
+  return points.filter((point) => point.time.getTime() >= cutoffTime)
 }
 
 export function useChartData(id: string, updated: Date, field: ChartField, value?: number, status?: string) {

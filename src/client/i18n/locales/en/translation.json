@@ -60,7 +60,9 @@
       "5min": "Last 5 Minutes",
       "30min": "Last 30 Minutes",
       "1hour": "Last Hour",
-      "24hours": "Last 24 Hours"
+      "24hours": "Last 24 Hours",
+      "7days": "Last 7 Days",
+      "30days": "Last 30 Days"
     }
   },
   "settings": {

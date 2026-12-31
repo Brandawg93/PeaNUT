@@ -16,6 +16,9 @@ Object.defineProperty(globalThis, 'localStorage', {
   value: localStorageMock,
 })
 
+// The time that the mocked axis and tooltip format
+const mockTick = new Date(2026, 0, 5, 15, 4, 5).getTime()
+
 // Mock the chart components
 jest.mock('@/client/components/ui/chart', () => ({
   ChartConfig: jest.fn(),
@@ -29,8 +32,9 @@ jest.mock('@/client/components/ui/chart', () => ({
       {content}
     </div>
   ),
-  ChartTooltipContent: ({ unit, labelKey }: any) => (
+  ChartTooltipContent: ({ unit, labelKey, labelFormatter }: any) => (
     <div data-testid='chart-tooltip-content' data-unit={unit} data-label-key={labelKey}>
+      <span data-testid='tooltip-label'>{labelFormatter('', [{ payload: { time: mockTick } }])}</span>
       Tooltip Content
     </div>
   ),
@@ -69,7 +73,7 @@ jest.mock('recharts', () => ({
       data-dot={dot}
     />
   ),
-  XAxis: ({ dataKey, tickLine, axisLine, tickMargin, type, scale }: any) => (
+  XAxis: ({ dataKey, tickLine, axisLine, tickMargin, tickFormatter, type, scale }: any) => (
     <div
       data-testid='x-axis'
       data-data-key={dataKey}
@@ -78,7 +82,9 @@ jest.mock('recharts', () => ({
       data-tick-line={tickLine}
       data-axis-line={axisLine}
       data-tick-margin={tickMargin}
-    />
+    >
+      {tickFormatter(mockTick)}
+    </div>
   ),
   YAxis: ({ tickLine, axisLine, tickMargin }: any) => (
     <div data-testid='y-axis' data-tick-line={tickLine} data-axis-line={axisLine} data-tick-margin={tickMargin} />
@@ -172,6 +178,33 @@ describe('LineChartBase', () => {
       expect(screen.getByTestId('line-chart')).toHaveAttribute('data-times', '[5000]')
       expect(axis).toHaveAttribute('data-type', 'number')
       expect(axis).toHaveAttribute('data-scale', 'time')
+    })
+  })
+
+  describe('Time format', () => {
+    const DAY = 24 * 60 * 60 * 1000
+    const formats = (span: number, language: string, use24Hour: boolean) => {
+      localStorageMock.getItem.mockImplementation((key) => (key === 'use24Hour' ? String(use24Hour) : null))
+      const data = [0, span].map((offset) => ({ time: new Date(mockTick - DAY + offset), voltage: 120 }))
+      renderWithLanguage(<LineChartBase {...defaultProps} data={data} />, language)
+      // Some ICU versions put a narrow no-break space before AM and PM
+      return ['x-axis', 'tooltip-label'].map((id) => screen.getByTestId(id).textContent?.replace(/\s/g, ' '))
+    }
+
+    it.each([
+      ['en', false, '3:04:05 PM'],
+      ['en', true, '15:04:05'],
+      ['de', true, '15:04:05'],
+    ])('shows times only for up to a day (%s, 24 h clock: %s)', (language, use24Hour, time) => {
+      expect(formats(DAY, language, use24Hour)).toEqual([time, time])
+    })
+
+    it.each([
+      ['en', false, 'Jan 5, 3:04 PM', 'Jan 5, 2026, 3:04 PM'],
+      ['en', true, 'Jan 5, 15:04', 'Jan 5, 2026, 15:04'],
+      ['de', true, '5. Jan., 15:04', '5. Jan. 2026, 15:04'],
+    ])('adds the date for more than a day (%s, 24 h clock: %s)', (language, use24Hour, tick, label) => {
+      expect(formats(DAY + 1, language, use24Hour)).toEqual([tick, label])
     })
   })
 

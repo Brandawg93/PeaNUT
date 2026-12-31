@@ -57,7 +57,9 @@
       "5min": "5 dernières minutes",
       "30min": "30 dernières minutes",
       "1hour": "Dernière heure",
-      "24hours": "Dernières 24 heures"
+      "24hours": "Dernières 24 heures",
+      "7days": "7 derniers jours",
+      "30days": "30 derniers jours"
     }
   },
   "settings": {

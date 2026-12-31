@@ -28,6 +28,8 @@ const statusSpanStyles: Record<StatusSpanKind, { fill: string; labelKey: string 
 // to epoch millis for both the data rows and the spans to keep the category values identical.
 const toTimeValue = (time: unknown) => (time instanceof Date ? time.getTime() : time)
 
+const DAY_MS = 24 * 60 * 60 * 1000
+
 type Props = Readonly<{
   id: string
   config: ChartConfig
@@ -47,6 +49,16 @@ export default function LineChartBase(props: Props) {
   // so together they need a true time axis.
   const timeAxis: XAxisProps =
     useChartHistory().length > 0 ? { type: 'number', scale: 'time', domain: ['dataMin', 'dataMax'] } : {}
+
+  // Times alone are ambiguous once the chart spans more than a day
+  const isMultiDay = Number(data.at(-1)?.time) - Number(data[0]?.time) > DAY_MS
+  const formatTime = (time: string | number, multiDayOptions: Intl.DateTimeFormatOptions) =>
+    new Date(time).toLocaleString(lng, {
+      hour: 'numeric',
+      minute: 'numeric',
+      ...(isMultiDay ? multiDayOptions : { second: 'numeric' }),
+      hour12: getLocalStorageItem('use24Hour') !== 'true',
+    })
 
   // Track the previous id to detect changes
   const prevIdRef = useRef(id)
@@ -96,14 +108,7 @@ export default function LineChartBase(props: Props) {
                     tickLine={false}
                     axisLine={false}
                     tickMargin={8}
-                    tickFormatter={(timeStr: string | number) =>
-                      new Date(timeStr).toLocaleTimeString(lng, {
-                        hour: 'numeric',
-                        minute: 'numeric',
-                        second: 'numeric',
-                        hour12: getLocalStorageItem('use24Hour') !== 'true',
-                      })
-                    }
+                    tickFormatter={(time: string | number) => formatTime(time, { month: 'short', day: 'numeric' })}
                   />
                   <YAxis
                     tickLine={false}
@@ -155,12 +160,7 @@ export default function LineChartBase(props: Props) {
                         labelKey='time'
                         labelFormatter={(value, payload) => {
                           const timeValue = (payload[0]?.payload as { time?: string })?.time
-                          return new Date(timeValue ?? '').toLocaleTimeString(lng, {
-                            hour: 'numeric',
-                            minute: 'numeric',
-                            second: 'numeric',
-                            hour12: getLocalStorageItem('use24Hour') !== 'true',
-                          })
+                          return formatTime(timeValue ?? '', { year: 'numeric', month: 'short', day: 'numeric' })
                         }}
                       />
                     }

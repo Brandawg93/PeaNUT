@@ -57,7 +57,9 @@
       "5min": "5 Menit Terakhir",
       "30min": "30 Menit Terakhir",
       "1hour": "Jam Terakhir",
-      "24hours": "24 Jam Terakhir"
+      "24hours": "24 Jam Terakhir",
+      "7days": "7 Hari Terakhir",
+      "30days": "30 Hari Terakhir"
     }
   },
   "settings": {
