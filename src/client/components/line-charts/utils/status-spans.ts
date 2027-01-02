@@ -48,8 +48,9 @@ export function computeStatusSpans(points: ReadonlyArray<StatusPoint>): StatusSp
     }
   }
 
-  if (open) {
-    spans.push({ ...open, x2: points[points.length - 1].time })
+  const last = points.at(-1)
+  if (open && last) {
+    spans.push({ ...open, x2: last.time })
   }
 
   return spans
