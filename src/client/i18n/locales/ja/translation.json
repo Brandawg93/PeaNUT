@@ -28,6 +28,14 @@
     "ambientTemperature": "周囲温度",
     "batteryTemperature": "バッテリー温度"
   },
+  "loadChart": {
+    "load": "負荷",
+    "maxLoad": "最大負荷"
+  },
+  "lineChart": {
+    "onBattery": "バッテリー駆動",
+    "lowBattery": "バッテリー残量低下"
+  },
   "grid": {
     "key": "キー",
     "value": "値",
@@ -49,7 +57,9 @@
       "5min": "直近5分",
       "30min": "直近30分",
       "1hour": "直近1時間",
-      "24hours": "直近24時間"
+      "24hours": "直近24時間",
+      "7days": "直近7日間",
+      "30days": "直近30日間"
     }
   },
   "settings": {
@@ -201,6 +211,7 @@
   "watts-chart": "有効電力",
   "volt-amps-chart": "皮相電力",
   "temperature-chart": "温度",
+  "load-chart": "負荷",
   "accordion-grid": "UPSデータ",
   "login": {
     "title": "続行するにはログインしてください。",

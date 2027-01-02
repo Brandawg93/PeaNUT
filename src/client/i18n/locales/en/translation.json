@@ -31,6 +31,14 @@
     "ambientTemperature": "Ambient Temperature",
     "batteryTemperature": "Battery Temperature"
   },
+  "loadChart": {
+    "load": "Load",
+    "maxLoad": "Maximum Load"
+  },
+  "lineChart": {
+    "onBattery": "On Battery",
+    "lowBattery": "Low Battery"
+  },
   "grid": {
     "key": "Key",
     "value": "Value",
@@ -52,7 +60,9 @@
       "5min": "Last 5 Minutes",
       "30min": "Last 30 Minutes",
       "1hour": "Last Hour",
-      "24hours": "Last 24 Hours"
+      "24hours": "Last 24 Hours",
+      "7days": "Last 7 Days",
+      "30days": "Last 30 Days"
     }
   },
   "settings": {
@@ -208,6 +218,7 @@
   "watts-chart": "Real Power",
   "volt-amps-chart": "Apparent Power",
   "temperature-chart": "Temperature",
+  "load-chart": "Load",
   "accordion-grid": "UPS Data",
   "login": {
     "title": "Please log in to continue.",

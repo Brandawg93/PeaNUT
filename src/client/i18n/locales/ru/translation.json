@@ -28,6 +28,14 @@
     "ambientTemperature": "Температура воздуха",
     "batteryTemperature": "Температура батареи"
   },
+  "loadChart": {
+    "load": "Нагрузка",
+    "maxLoad": "Максимальная нагрузка"
+  },
+  "lineChart": {
+    "onBattery": "Работа от батареи",
+    "lowBattery": "Низкий заряд батареи"
+  },
   "grid": {
     "key": "Параметр",
     "value": "Значение",
@@ -49,7 +57,9 @@
       "5min": "За 5 минут",
       "30min": "За 30 минут",
       "1hour": "За час",
-      "24hours": "За сутки"
+      "24hours": "За сутки",
+      "7days": "За 7 дней",
+      "30days": "За 30 дней"
     }
   },
   "settings": {
@@ -202,6 +212,7 @@
   "watts-chart": "Активная мощность",
   "volt-amps-chart": "Полная мощность",
   "temperature-chart": "Температура",
+  "load-chart": "Нагрузка",
   "accordion-grid": "Данные ИБП",
   "login": {
     "title": "Войдите, чтобы продолжить",

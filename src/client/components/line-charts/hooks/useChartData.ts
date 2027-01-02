@@ -3,12 +3,24 @@ import { ChartField } from '@/common/types'
 import { useChartHistory } from '@/client/context/chart-history'
 import { useTimeRange } from '@/client/context/time-range'
 
-type DataPoint = {
+export type DataPoint = {
   dataPoint: number | null // null: a period without readings, shown as a gap
   time: Date
+  status?: string
 }
 
-export function useChartData(id: string, updated: Date, field: ChartField, value?: number) {
+/**
+ * Keep only points within the last `timeRange` minutes (0 keeps everything).
+ */
+export function filterByTimeRange<T extends { time: Date }>(points: T[], timeRange: number, now = new Date()): T[] {
+  if (timeRange === 0) return points
+
+  const cutoffTime = now.getTime() - timeRange * 60 * 1000
+
+  return points.filter((point) => point.time.getTime() >= cutoffTime)
+}
+
+export function useChartData(id: string, updated: Date, field: ChartField, value?: number, status?: string) {
   const [data, setData] = useState<DataPoint[]>([])
   const prevDataRef = useRef(id)
   const isFirstRender = useRef(true)
@@ -28,7 +40,7 @@ export function useChartData(id: string, updated: Date, field: ChartField, value
       isFirstRender.current = false
       // Schedule state update to avoid synchronous setState in effect
       queueMicrotask(() => {
-        setData(value === undefined ? [] : [{ dataPoint: value, time: new Date() }])
+        setData(value === undefined ? [] : [{ dataPoint: value, time: new Date(), status }])
       })
       return
     }
@@ -37,10 +49,10 @@ export function useChartData(id: string, updated: Date, field: ChartField, value
     if (value !== undefined) {
       // Schedule state update to avoid synchronous setState in effect
       queueMicrotask(() => {
-        setData((prev) => [...prev, { dataPoint: value, time: new Date() }])
+        setData((prev) => [...prev, { dataPoint: value, time: new Date(), status }])
       })
     }
-  }, [id, value, updated])
+  }, [id, value, status, updated])
 
   // Forget the live points that the history covers, so a page left open doesn't collect them forever
   useEffect(() => {
@@ -56,19 +68,14 @@ export function useChartData(id: string, updated: Date, field: ChartField, value
     historyEnd === undefined
       ? data
       : [
-          ...history.map((row) => ({ dataPoint: row.values[field] ?? null, time: new Date(row.time) })),
+          ...history.map((row) => ({
+            dataPoint: row.values[field] ?? null,
+            time: new Date(row.time),
+            status: row.status,
+          })),
           ...data.filter((point) => point.time.getTime() > historyEnd),
         ]
 
   // Filter data based on time range
-  const filteredData = points.filter((point) => {
-    if (timeRange === 0) return true // Show all data
-
-    const cutoffTime = new Date()
-    cutoffTime.setMinutes(cutoffTime.getMinutes() - timeRange)
-
-    return point.time >= cutoffTime
-  })
-
-  return filteredData
+  return filterByTimeRange(points, timeRange)
 }

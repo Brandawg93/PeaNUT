@@ -28,6 +28,14 @@
     "ambientTemperature": "Température ambiante",
     "batteryTemperature": "Température de la batterie"
   },
+  "loadChart": {
+    "load": "Charge",
+    "maxLoad": "Charge maximale"
+  },
+  "lineChart": {
+    "onBattery": "Sur batterie",
+    "lowBattery": "Batterie faible"
+  },
   "grid": {
     "key": "Clé",
     "value": "Valeur",
@@ -49,7 +57,9 @@
       "5min": "5 dernières minutes",
       "30min": "30 dernières minutes",
       "1hour": "Dernière heure",
-      "24hours": "Dernières 24 heures"
+      "24hours": "Dernières 24 heures",
+      "7days": "7 derniers jours",
+      "30days": "30 derniers jours"
     }
   },
   "settings": {
@@ -199,6 +209,7 @@
   },
   "volt-amps-chart": "Puissance apparente",
   "temperature-chart": "Température",
+  "load-chart": "Charge",
   "volts-chart": "Tension",
   "watts-chart": "Puissance réelle",
   "accordion-grid": "Données onduleur",

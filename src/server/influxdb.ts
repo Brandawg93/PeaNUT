@@ -128,13 +128,21 @@ export default class InfluxWriter {
 
 const HISTORY_TARGET_POINTS = 300
 const HISTORY_TIMEOUT_MS = 3000
+// For more than a day. A year of readings every 10 s takes about 1.5 s on a fast machine. This leaves room for
+// slower ones, and is still far below the 5 minutes after which the charts ask again.
+const LONG_HISTORY_TIMEOUT_MS = 15000
+const DAY_MINUTES = 1440
 
-type HistoryRow = { _time: string; _field: ChartField; _value: number | null }
+type SeriesRow = { _time: string; _field: ChartField; description?: string }
+
+type HistoryRow =
+  | { result: 'readings'; _time: string; _field: ChartField; _value: number | null }
+  | { result: 'status'; _time: string; _value: string }
 
 type HistoryQuery = {
   device: string // UPS name: the measurement InfluxWriter writes to
   server: string // the device's `server`, as InfluxWriter tags it
-  rangeMinutes: number
+  rangeMinutes: number // 0: everything that is stored
   writeIntervalSeconds: number
 }
 
@@ -157,25 +165,60 @@ export class InfluxReader {
     private readonly token: string,
     private readonly org: string,
     private readonly bucket: string,
-    private readonly timeoutMs = HISTORY_TIMEOUT_MS
+    private readonly timeoutMs?: number
   ) {}
 
   async getChartHistory({ device, server, rangeMinutes, writeIntervalSeconds }: HistoryQuery): Promise<ChartHistory> {
-    const window = getHistoryWindowSeconds(rangeMinutes, writeIntervalSeconds)
-    // The flux template escapes the values. Grouping by field alone merges the series that a changed
-    // UPS description (a tag) would otherwise split. Numbers only: a variable the driver reports as
-    // text is stored as text and can't be averaged.
-    const query = flux`import "types"
-from(bucket: ${this.bucket})
-  |> range(start: ${fluxDuration(`-${rangeMinutes}m`)})
+    const isLong = rangeMinutes === 0 || rangeMinutes > DAY_MINUTES
+    const timeoutMs = this.timeoutMs ?? (isLong ? LONG_HISTORY_TIMEOUT_MS : HISTORY_TIMEOUT_MS)
+    const deadline = Date.now() + timeoutMs
+
+    // The flux template escapes the values. These queries only use what InfluxDB runs inside its storage engine:
+    // anything else, types.isType() or group() before the average included, loads every reading, which takes
+    // minutes for a year of them.
+    // First the series to read, with their oldest reading. Numbers only: a variable the driver reports as text
+    // is stored as text, and averaging it is an error.
+    const series = await this.collect<SeriesRow>(
+      flux`from(bucket: ${this.bucket})
+  |> range(start: ${rangeMinutes === 0 ? fluxExpression('0') : fluxDuration(`-${rangeMinutes}m`)})
   |> filter(fn: (r) => r._measurement == ${device} and r.server == ${server})
   |> filter(fn: (r) => ${fluxExpression(chartFieldFilter)})
-  |> filter(fn: (r) => types.isType(v: r._value, type: "float"))
-  |> group(columns: ["_field"])
-  |> aggregateWindow(every: ${fluxDuration(`${window}s`)}, fn: mean, createEmpty: true, timeSrc: "_start")
-  |> keep(columns: ["_time", "_field", "_value"])`
+  |> filter(fn: (r) => r._value >= 0.0 or r._value < 0.0)
+  |> first()`,
+      timeoutMs
+    )
+    if (series.length === 0) return []
 
-    return toChartHistory(await this.collect<HistoryRow>(query))
+    const oldest = Math.min(...series.map(({ _time }) => Date.parse(_time)))
+    const minutes = rangeMinutes || Math.max(Math.ceil((Date.now() - oldest) / 60000), 1)
+    const window = getHistoryWindowSeconds(minutes, writeIntervalSeconds)
+    const seriesFilter = series.map(({ _field, description }) =>
+      description
+        ? flux`(r._field == ${_field} and r.description == ${description})`
+        : flux`(r._field == ${_field} and not exists r.description)`
+    )
+    // A changed UPS description (a tag) splits a field into several series: the second mean() merges them.
+    // Statuses can't be averaged. Keeping only the on-battery ones means that an outage shorter than
+    // a window still marks it. One query for both, so that their windows start at the same times.
+    const query = flux`from(bucket: ${this.bucket})
+  |> range(start: ${fluxDuration(`-${minutes}m`)})
+  |> filter(fn: (r) => r._measurement == ${device} and r.server == ${server})
+  |> filter(fn: (r) => ${fluxExpression(seriesFilter.join(' or '))})
+  |> aggregateWindow(every: ${fluxDuration(`${window}s`)}, fn: mean, createEmpty: true, timeSrc: "_start")
+  |> group(columns: ["_field", "_time"])
+  |> mean()
+  |> group(columns: ["_field"])
+  |> yield(name: "readings")
+from(bucket: ${this.bucket})
+  |> range(start: ${fluxDuration(`-${minutes}m`)})
+  |> filter(fn: (r) => r._measurement == ${device} and r.server == ${server})
+  |> filter(fn: (r) => r._field == "ups.status")
+  |> filter(fn: (r) => r._value =~ /(^| )OB( |$)/)
+  |> aggregateWindow(every: ${fluxDuration(`${window}s`)}, fn: last, createEmpty: false, timeSrc: "_start")
+  |> keep(columns: ["_time", "_value"])
+  |> yield(name: "status")`
+
+    return toChartHistory(await this.collect<HistoryRow>(query, deadline - Date.now()))
   }
 
   /** Rejects when the bucket doesn't exist or the token can't read it. An empty bucket is fine. */
@@ -187,9 +230,9 @@ from(bucket: ${this.bucket})
   // The client's own timeout only covers an idle connection, not a slow answer. On timeout the request is
   // aborted, so it doesn't keep a connection busy in the background. The query API takes no abort signal,
   // but the client passes its transport options to every request, so each query gets its own client.
-  private collect<T>(query: ParameterizedQuery): Promise<Array<T>> {
+  private collect<T>(query: ParameterizedQuery, timeoutMs = HISTORY_TIMEOUT_MS): Promise<Array<T>> {
     const controller = new AbortController()
-    const { url, token, org, timeoutMs } = this
+    const { url, token, org } = this
     const queryApi = new InfluxDB({
       url,
       token,
@@ -219,14 +262,24 @@ from(bucket: ${this.bucket})
 
 function toChartHistory(rows: Array<HistoryRow>): ChartHistory {
   const byTime = new Map<number, ChartHistory[number]>()
-  for (const { _time, _field, _value } of rows) {
-    const time = Date.parse(_time)
+  const statuses = new Map<number, string>()
+  for (const historyRow of rows) {
+    const time = Date.parse(historyRow._time)
+    if (historyRow.result === 'status') {
+      statuses.set(time, historyRow._value)
+      continue
+    }
+    const { _field, _value } = historyRow
     let row = byTime.get(time)
     if (!row) {
       row = { time, values: {} }
       byTime.set(time, row)
     }
     row.values[_field] = _value === null ? null : Math.round(_value * 100) / 100
+  }
+  for (const [time, status] of statuses) {
+    const row = byTime.get(time)
+    if (row) row.status = status
   }
   const history = [...byTime.values()].sort((a, b) => a.time - b.time)
 

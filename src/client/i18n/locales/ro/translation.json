@@ -28,6 +28,14 @@
     "ambientTemperature": "Temperatura ambientală",
     "batteryTemperature": "Temperatura bateriei"
   },
+  "loadChart": {
+    "load": "Sarcină",
+    "maxLoad": "Sarcină maximă"
+  },
+  "lineChart": {
+    "onBattery": "Pe baterie",
+    "lowBattery": "Baterie descărcată"
+  },
   "grid": {
     "key": "Cheie",
     "value": "Valoare",
@@ -49,7 +57,9 @@
       "5min": "Ultimele 5 minute",
       "30min": "Ultimele 30 de minute",
       "1hour": "Ultima oră",
-      "24hours": "Ultimele 24 de ore"
+      "24hours": "Ultimele 24 de ore",
+      "7days": "Ultimele 7 zile",
+      "30days": "Ultimele 30 de zile"
     }
   },
   "settings": {
@@ -199,6 +209,7 @@
   },
   "volt-amps-chart": "Putere aparentă",
   "temperature-chart": "Temperatură",
+  "load-chart": "Sarcină",
   "volts-chart": "Voltaj",
   "watts-chart": "Putere reală",
   "accordion-grid": "Date UPS",

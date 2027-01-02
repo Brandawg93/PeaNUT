@@ -28,6 +28,14 @@
     "ambientTemperature": "Suhu Lingkungan",
     "batteryTemperature": "Suhu Baterai"
   },
+  "loadChart": {
+    "load": "Beban",
+    "maxLoad": "Beban Maksimum"
+  },
+  "lineChart": {
+    "onBattery": "Menggunakan Baterai",
+    "lowBattery": "Baterai Lemah"
+  },
   "grid": {
     "key": "Kunci",
     "value": "Nilai",
@@ -49,7 +57,9 @@
       "5min": "5 Menit Terakhir",
       "30min": "30 Menit Terakhir",
       "1hour": "Jam Terakhir",
-      "24hours": "24 Jam Terakhir"
+      "24hours": "24 Jam Terakhir",
+      "7days": "7 Hari Terakhir",
+      "30days": "30 Hari Terakhir"
     }
   },
   "settings": {
@@ -201,6 +211,7 @@
   "watts-chart": "Daya Aktif",
   "volt-amps-chart": "Daya Semu",
   "temperature-chart": "Suhu",
+  "load-chart": "Beban",
   "accordion-grid": "Data UPS",
   "login": {
     "title": "Silakan masuk untuk melanjutkan.",

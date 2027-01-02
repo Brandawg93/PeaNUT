@@ -77,9 +77,9 @@ describe('getChartHistory', () => {
     expect(readHistory).toHaveBeenCalledWith(expect.objectContaining({ device: 'shared', server: 'Rack' }))
   })
 
-  it('reads the last 24 hours for "all"', async () => {
-    await getChartHistory('ups', 0)
-    expect(readHistory).toHaveBeenCalledWith(expect.objectContaining({ rangeMinutes: 1440 }))
+  it.each([0, 10080, 43200])('passes on the time range: %d', async (rangeMinutes) => {
+    expect(await getChartHistory('ups', rangeMinutes)).toMatchObject({ status: 'ok' })
+    expect(readHistory).toHaveBeenCalledWith(expect.objectContaining({ rangeMinutes }))
   })
 
   it.each([

@@ -28,6 +28,14 @@
     "ambientTemperature": "Temperatura ambiente",
     "batteryTemperature": "Temperatura batteria"
   },
+  "loadChart": {
+    "load": "Carico",
+    "maxLoad": "Carico massimo"
+  },
+  "lineChart": {
+    "onBattery": "A batteria",
+    "lowBattery": "Batteria scarica"
+  },
   "grid": {
     "key": "Chiave",
     "value": "Valore",
@@ -49,7 +57,9 @@
       "5min": "Ultimi 5 minuti",
       "30min": "Ultimi 30 minuti",
       "1hour": "Ultima ora",
-      "24hours": "Ultime 24 ore"
+      "24hours": "Ultime 24 ore",
+      "7days": "Ultimi 7 giorni",
+      "30days": "Ultimi 30 giorni"
     }
   },
   "settings": {
@@ -199,6 +209,7 @@
   },
   "volt-amps-chart": "Potere apparente",
   "temperature-chart": "Temperatura",
+  "load-chart": "Carico",
   "volts-chart": "Voltaggio",
   "watts-chart": "Vero potere",
   "accordion-grid": "Dati UPS",

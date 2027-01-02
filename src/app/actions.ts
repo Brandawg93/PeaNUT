@@ -13,7 +13,7 @@ import {
 } from '@/common/types'
 import { AuthError } from 'next-auth'
 import { auth, signIn, signOut } from '@/auth'
-import { DEFAULT_INFLUX_INTERVAL, MAX_HISTORY_MINUTES, TIME_RANGES, upsStatus } from '@/common/constants'
+import { DEFAULT_INFLUX_INTERVAL, TIME_RANGES, upsStatus } from '@/common/constants'
 import { createDebugLogger } from '@/server/debug'
 import { parseDeviceId } from '@/lib/utils'
 import { getClientNames } from '@/server/client-names'
@@ -218,7 +218,7 @@ export async function getChartHistory(
     const history = await new InfluxReader(url, token, org, bucket).getChartHistory({
       device: parsed.name,
       server: nut.getName() || `${nut.getHost()}:${nut.getPort()}`, // as getDevices names it for the export
-      rangeMinutes: rangeMinutes || MAX_HISTORY_MINUTES,
+      rangeMinutes,
       writeIntervalSeconds: Number(settings.get('INFLUX_INTERVAL')) || DEFAULT_INFLUX_INTERVAL,
     })
     return { status: 'ok', history, now: Date.now() }
