@@ -28,6 +28,14 @@
     "ambientTemperature": "Umgebungstemperatur",
     "batteryTemperature": "Batterietemperatur"
   },
+  "loadChart": {
+    "load": "Last",
+    "maxLoad": "Maximale Last"
+  },
+  "lineChart": {
+    "onBattery": "Batteriebetrieb",
+    "lowBattery": "Batterie schwach"
+  },
   "grid": {
     "key": "Schlüssel",
     "value": "Wert",
@@ -199,6 +207,7 @@
   },
   "volt-amps-chart": "Scheinbare Kraft",
   "temperature-chart": "Temperatur",
+  "load-chart": "Last",
   "volts-chart": "Stromspannung",
   "watts-chart": "Echte Kraft",
   "accordion-grid": "UPS -Daten",
